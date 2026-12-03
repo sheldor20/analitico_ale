@@ -171,6 +171,12 @@ async function setup(page, transform = value => value, relationshipSeed = {}) {
       if (request.method() === 'DELETE') return answer([]);
       return answer(drafts.filter((entry) => `eq.${entry.entity_id}` === url.searchParams.get('entity_id')));
     }
+    if (request.method() === 'GET' && ['/rest/v1/commercial_cnv_actions', '/rest/v1/commercial_proposal_positions'].includes(url.pathname)) {
+      if (url.searchParams.get('owner_id') !== `eq.${owner}`) errors.push('Unexpected owner scope');
+      if (url.pathname.endsWith('commercial_proposal_positions') && url.searchParams.get('year') !== `eq.${dataset.year}`)
+        errors.push('Unexpected proposal year');
+      return answer([]);
+    }
     if (['/rest/v1/commercial_imports', '/rest/v1/commercial_actions'].includes(url.pathname)) return answer([]);
     errors.push(`Unexpected test request: ${request.method()} ${url.pathname}`); return answer([]);
   });
