@@ -1,3 +1,4 @@
+import { openAnalysis } from './portal-navigation.mjs';
 import { readFile } from 'node:fs/promises';
 import { upsertPlanRow } from '../../lib/registry.mjs';
 import { money } from '../../lib/analytics.mjs';
@@ -89,8 +90,8 @@ export function registerFilteredSharingTests({ test, expect, setup }) {
     await modal.getByRole('button', { name: 'Fechar compartilhamento', exact: true }).click();
     await select(page, 'Central').selectOption('1002');await select(page, 'Cooperativa').selectOption('1002:3017');
     await page.getByLabel('Buscar cooperativa ou PA').fill('Bahia');
-    await page.getByRole('tab', { name: 'Central', exact: true }).click();
-    await page.getByRole('tab', { name: 'Cooperativas', exact: true }).click();
+    await openAnalysis(page, 'Central');
+    await openAnalysis(page, 'Cooperativas');
     await select(page,'Agrupar por').selectOption('central');
     await page.getByLabel('Buscar cooperativa ou PA').fill('Bahia');
     await expect(list(page).locator('tbody tr')).toHaveCount(1);

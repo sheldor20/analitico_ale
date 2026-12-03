@@ -1,3 +1,4 @@
+import { openGoals } from './portal-navigation.mjs';
 import { readFile } from 'node:fs/promises';
 import { upsertEntity, upsertPlanRow } from '../../lib/registry.mjs';
 import { money } from '../../lib/analytics.mjs';
@@ -49,7 +50,7 @@ export function registerGoalExportTests({ test, expect, setup, owner, created })
   test('goal filters: central and composite cooperative scopes preserve PA zero and reset without changing the month', async ({ page }, info) => {
     await recordExports(page);
     const { errors } = await setup(page, hierarchyFixture);
-    await page.getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     const alerts = alertRegion(page);
     const central = alerts.getByRole('combobox', { name: 'Central', exact: true });
     const cooperative = alerts.getByRole('combobox', { name: 'Cooperativa', exact: true });
@@ -140,7 +141,7 @@ export function registerGoalExportTests({ test, expect, setup, owner, created })
   test('goal filters: scoped unread PNG preserves hierarchy and excludes totals and same-code units from another central', async ({ page }) => {
     await recordExports(page);
     const { errors } = await setup(page, hierarchyFixture);
-    await page.getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     const alerts = alertRegion(page);
     await alerts.getByRole('combobox', { name: 'Central', exact: true }).selectOption('1002');
     await alerts.getByRole('combobox', { name: 'Cooperativa', exact: true }).selectOption('cooperative:1002:3017');
@@ -187,7 +188,7 @@ export function registerGoalExportTests({ test, expect, setup, owner, created })
           actuals: [...Array(8).fill(result.actual), null, null, null, null], cutoff: result.cutoff } : row;
       }) };
     });
-    await page.getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     const alerts = alertRegion(page), order = alerts.getByRole('combobox', { name: 'Ordem das metas atingidas', exact: true });
     await alerts.getByRole('combobox', { name: 'Tipo de unidade', exact: true }).selectOption('cooperative');
     await alerts.getByRole('combobox', { name: 'Central', exact: true }).selectOption('1002');
@@ -243,7 +244,7 @@ export function registerGoalExportTests({ test, expect, setup, owner, created })
   test('goal exports: a unit without contacts can copy its actual achievement as a real PNG', async ({ page }) => {
     await recordExports(page);
     const { errors, relationshipWrites } = await setup(page);
-    await page.getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     const noContacts = achievement(page, 'Outra central');
     await expect(noContacts).toBeVisible();
     await noContacts.getByRole('button', { name: 'Copiar painel como imagem', exact: true }).click();
@@ -265,7 +266,7 @@ export function registerGoalExportTests({ test, expect, setup, owner, created })
   test('goal exports: filtered image includes only the selected type, unread results and reference month', async ({ page }) => {
     await recordExports(page);
     const { errors } = await setup(page);
-    await page.getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     const alerts = alertRegion(page);
     await alerts.getByRole('combobox', { name: 'Tipo de unidade', exact: true }).selectOption('cooperative');
     const beta = achievement(page, 'Cooperativa Beta');
@@ -319,7 +320,7 @@ export function registerGoalExportTests({ test, expect, setup, owner, created })
       ];
       return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(rows) });
     });
-    await page.getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     const beta = achievement(page, 'Cooperativa Beta');
     await beta.getByRole('button', { name: 'Preparar Outlook', exact: true }).click();
     const email = emailRegion(page, 'Cooperativa Beta');
@@ -392,7 +393,7 @@ export function registerGoalExportTests({ test, expect, setup, owner, created })
   test('goal exports: blocked clipboard downloads PNG and complete EML, invalid recipients disable delivery and mobile fits', async ({ page, context }, info) => {
     await recordExports(page, true);
     const { errors } = await setup(page);
-    await page.getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     const beta = achievement(page, 'Cooperativa Beta');
     const pngDownload = page.waitForEvent('download');
     await beta.getByRole('button', { name: 'Copiar painel como imagem', exact: true }).click();
@@ -447,7 +448,7 @@ export function registerGoalExportTests({ test, expect, setup, owner, created })
     const { errors } = await setup(page);
     let downloads = 0;
     page.on('download', () => downloads++);
-    await page.getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     await achievement(page, 'Cooperativa Beta').getByRole('button', { name: 'Copiar painel como imagem', exact: true }).click();
     await expect.poll(() => page.evaluate(() => typeof window.__releaseGoalPng)).toBe('function');
     await alertRegion(page).getByRole('combobox', { name: 'Mês de referência', exact: true }).selectOption('6');

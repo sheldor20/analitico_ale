@@ -1,3 +1,4 @@
+import { openPortalView, openAnalysis } from './portal-navigation.mjs';
 import { step, whatsappDelivery, openIndividualCommunication } from './composer-navigation.mjs';
 import { readFile } from 'node:fs/promises';
 
@@ -32,15 +33,15 @@ export function registerPeriodTests({test,expect,setup,composer}) {
     await select(page,'Mês de referência').selectOption('0');await expect(target(page)).toContainText('100,00');
     await select(page,'Período').selectOption('ytd');await expect(target(page)).toContainText('900,00');
     await expect(target(page)).toContainText('JAN–SET/2026');
-    await page.getByRole('button',{name:'Cadência dos PAs',exact:true}).click();
+    await openAnalysis(page, 'PAs');
     await select(page,'Período').selectOption('quarter');await select(page,'Trimestre').selectOption('1');
     await expect(target(page)).toContainText('1.350,00');
-    await page.getByRole('button',{name:'Plano de ação',exact:true}).click();
+    await openPortalView(page, 'Plano de ação');
     await expect(select(page,'Trimestre')).toHaveValue('1');
-    await page.getByRole('button',{name:'Conferência da base',exact:true}).click();
+    await openPortalView(page, 'Conferência da base');
     await expect(select(page,'Trimestre')).toHaveCount(0);
     await expect(select(page,'Cooperativa')).toHaveValue('1002:3017');
-    await page.getByRole('button',{name:'Plano de ação',exact:true}).click();
+    await openPortalView(page, 'Plano de ação');
     await expect(select(page,'Trimestre')).toHaveValue('1');
     await page.setViewportSize({width:390,height:844});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);

@@ -1,3 +1,4 @@
+import { openAnalysis } from './portal-navigation.mjs';
 import { upsertEntity, upsertPlanRow } from '../../lib/registry.mjs';
 import { money } from '../../lib/analytics.mjs';
 import { captureScenarioDocument } from './scenario-artifacts.mjs';
@@ -68,7 +69,7 @@ async function captureCopies(page) {
 
 export function registerManagementPeriodTests({ test, expect, setup }) {
   const granularity = (page, value) => select(periods(page), 'Granularidade dos períodos').selectOption(value);
-  const openPeriods = page => page.getByRole('tab', { name: 'Período', exact: true }).click();
+  const openPeriods = page => openAnalysis(page, 'Período');
 
   test('management periods: all 19 periods reconcile to the current portfolio and compound unit without inventing future production', async ({ page }, info) => {
     const { errors, writes, relationshipWrites } = await setup(page, managementFixture);
@@ -79,7 +80,7 @@ export function registerManagementPeriodTests({ test, expect, setup }) {
     await select(page, 'Mês de referência').selectOption('7');
     await openPeriods(page);
     const panel = periods(page);
-    await expect(page.getByRole('tab', { name: 'Período', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Período', level: 1, exact: true })).toBeVisible();
     await expect(panel.getByRole('table', { name: 'Resultados mensais', exact: true }).getByRole('columnheader')).toHaveText(['Mês', 'Meta', 'Realizado', 'Atingimento', 'GAP / Superação', 'Projeção do período']);
     let totalPeriods = 0;
     for (const [kind, count] of [['month', 12], ['quarter', 4], ['semester', 2], ['annual', 1]]) {
@@ -133,7 +134,7 @@ export function registerManagementPeriodTests({ test, expect, setup }) {
     await granularity(page, 'quarter');
     await expect(financial(page, 'quarter', 2, 'actual')).toContainText(money(27000));
     await expect(financial(page, 'quarter', 2, 'actual')).not.toContainText(money(2390));
-    await page.getByRole('navigation', { name: 'Navegação principal', exact: true }).getByRole('button', { name: 'Cadência dos PAs', exact: true }).click();
+    await openAnalysis(page, 'PAs');
     await select(page, 'PA').selectOption('2007:3017:0');
     await results(page).getByRole('button', { name: 'Ver histórico de PA Nordeste zero', exact: true }).click();
     await granularity(page, 'month');
@@ -181,7 +182,7 @@ export function registerManagementPeriodTests({ test, expect, setup }) {
     await panel.getByRole('button', { name: 'Gráfico', exact: true }).click();
     await expect(panel.getByRole('img', { name: 'Atingimento por período. Escala em percentual. Valores ausentes não são representados como zero.', exact: true })).toBeVisible();
     await expect(panel.locator('svg[role="img"] circle')).toHaveCount(8);
-    await page.getByRole('tab', { name: 'Cooperativas', exact: true }).click();await openPeriods(page);
+    await openAnalysis(page, 'Cooperativas');await openPeriods(page);
     await expect(order).toHaveValue('attainment');await expect(select(panel, 'Indicador dos períodos')).toHaveValue('attainment');
     await expect(panel.getByRole('button', { name: 'Gráfico', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await panel.getByRole('button', { name: 'Tabela', exact: true }).click();
@@ -251,7 +252,7 @@ export function registerManagementPeriodTests({ test, expect, setup }) {
       expect(verifiedAmounts).toBeGreaterThan(40);
       if ([1440, 390, 320].includes(width)) await panel.screenshot({ path: info.outputPath(`reference-periods-large-${width}.png`), style: '.sidebar, .skip-link { visibility: hidden !important; }' });
     }
-    await page.getByRole('tab', { name: 'Cooperativas', exact: true }).click();await openPeriods(page);
+    await openAnalysis(page, 'Cooperativas');await openPeriods(page);
     await expect(select(panel, 'Granularidade dos períodos')).toHaveValue('annual');await expect(financial(page, 'annual', 11, 'actual')).toContainText(money(198390387.82));
     await expect(select(page, 'Cooperativa')).toHaveValue('1002:3017');
     expect(writes).toEqual([]);expect(relationshipWrites).toEqual([]);expect(errors).toEqual([]);

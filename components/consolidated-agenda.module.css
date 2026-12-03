@@ -1,4 +1,4 @@
-.section { display:grid; gap:20px; min-width:0; padding:22px; border:1px solid var(--line); border-radius:var(--radius-md,16px); background:var(--surface); margin-bottom:24px; }
+.section { display:grid; gap:20px; min-width:0; padding:22px; border:1px solid var(--line); border-radius:var(--portal-card-radius,16px); background:var(--surface); margin-bottom:24px; }
 .heading,.listHeading,.cardHeading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; min-width:0; }
 .heading>div,.listHeading>div,.cardHeading>div { min-width:0; }
 .heading h2 { margin:8px 0; font-size:1.55rem; letter-spacing:-.025em; }
@@ -24,7 +24,7 @@
 .calendarTable td { padding:0; border-top:1px solid var(--line); vertical-align:top; }
 .calendarTable td:first-child,.calendarTable td:last-child { padding:0; }
 .calendarTable th:first-child,.calendarTable th:last-child { padding-inline:2px; }
-.day { width:100%; min-width:0; min-height:104px; border:0; border-radius:0; padding:8px; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:6px; background:var(--surface); color:var(--ink); font:inherit; font-size:.95rem; }
+.day { width:100%; min-width:0; min-height:88px; border:0; border-radius:0; padding:8px; display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:6px; background:var(--surface); color:var(--ink); font:inherit; font-size:.95rem; }
 .day[data-outside=true] { color:var(--muted); background:var(--surface-subtle,var(--bg)); }
 .day[aria-pressed=true] { background:var(--green-light); box-shadow:inset 0 0 0 2px var(--sicoob-turquoise); }
 .dayTop { display:flex; align-items:center; justify-content:space-between; gap:4px; min-width:0; }

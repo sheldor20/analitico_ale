@@ -1,3 +1,4 @@
+import { openAnalysis } from './portal-navigation.mjs';
 import { readFile } from 'node:fs/promises';
 import { upsertEntity, upsertPlanRow } from '../../lib/registry.mjs';
 import { money } from '../../lib/analytics.mjs';
@@ -74,7 +75,7 @@ async function openShare(page){
  await chooser.getByRole('button',{name:'Ver prévia',exact:true}).click();
 }
 async function selectScope(page, cooperative = 'all') {
-  await page.getByRole('navigation', { name: 'Navegação principal', exact: true }).getByRole('button', { name: 'Cadência dos PAs', exact: true }).click();
+  await openAnalysis(page, 'PAs');
   await page.getByRole('combobox', { name: 'Período', exact: true }).selectOption('month');
   await page.getByRole('combobox', { name: 'Mês de referência', exact: true }).selectOption('7');
   await page.getByRole('combobox', { name: 'Central', exact: true }).selectOption('1002');

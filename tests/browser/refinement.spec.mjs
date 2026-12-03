@@ -1,3 +1,4 @@
+import { analysisMenu, openAnalysis, openGoals, openPortalView, portalMenu, revealAnalysisMenu } from './portal-navigation.mjs';
 import { operationalFixture } from './operational-fixture.mjs';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -156,13 +157,16 @@ async function setup(page, transform = value => value, relationshipSeed = {}) {
   await login.getByLabel('Senha', { exact: true }).fill('Synthetic-only-password-123!');
   await login.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(login).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Análises', level: 1, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dashboard de gestão', level: 1, exact: true })).toBeVisible();
   if (relationshipSeed.workspaceMissing) await expect(page.getByRole('button', { name: 'Começar pelo cadastro manual', exact: true })).toBeVisible();
-  else await expect(page.getByRole('region', { name: 'Resultado do período', exact: true })).toBeVisible();
+  else {
+    await page.goto('/?area=overview&tab=overview');
+    await expect(page.getByRole('region', { name: 'Resultado do período', exact: true })).toBeVisible();
+  }
   // Existing scenario tests start with controls exposed; dedicated UX tests
   // exercise the compact initial state before making this explicit choice.
   if (!relationshipSeed.workspaceMissing && !relationshipSeed.compactPortal) {
-    await page.getByRole('tab', {name:'Cooperativas',exact:true}).click();
+    await openAnalysis(page, 'Cooperativas');
     const toggle=page.locator('.filter-toggle[aria-expanded="false"]');if(await toggle.count())await toggle.click();
   }
 
@@ -175,23 +179,27 @@ for (const viewport of [{width:1440,height:1000},{width:390,height:844}]) {
   const pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));
   await setup(page,v=>v,{compactPortal:true});
   for(const name of ['Central','Cooperativas','PAs','Período','Comparar anos','Simulação']){
-   await page.getByRole('tab',{name,exact:true}).click();
-   await expect(page.getByRole('tab',{name,exact:true})).toHaveAttribute('aria-selected','true');
+   await openAnalysis(page, name);
+   await expect(page.getByRole('heading', { name: name === 'Central' ? 'Centrais' : name, level: 1, exact: true })).toBeVisible();
    await expect(page.getByRole('combobox',{name:'Cooperativa',exact:true}).first()).toBeVisible();
    if(name==='PAs') await expect(page.getByLabel('Indicadores dos PAs',{exact:true})).toBeVisible();
    await page.screenshot({path:info.outputPath(`${name}.png`),fullPage:true});
   }
-  await page.getByRole('tab',{name:'Cooperativas',exact:true}).click();
+  await openAnalysis(page, 'Cooperativas');
   const selection=page.locator('.export-selection');
   await selection.locator('summary').click();
   await selection.getByLabel('Selecionar todas as unidades filtradas').check();
   await expect(selection.getByRole('button',{name:'Exportar selecionadas',exact:true})).toBeVisible();
   await selection.locator('summary').press('Escape');
   await expect(selection).not.toHaveAttribute('open','');
-  const navigation=page.getByRole('navigation',{name:'Navegação principal',exact:true});
   for(const name of ['Agenda','Metas atingidas','Cadastro e metas','Importações','Conferência da base','Plano de ação','Ações CNV']){
-   await navigation.getByRole('button',{name,exact:true}).click();
-   await expect(page.getByRole('heading',{level:1,name,exact:true})).toBeVisible();
+   if (name === 'Metas atingidas') {
+    await openGoals(page);
+    await expect(page.getByRole('region', { name: 'Metas atingidas por período', exact: true })).toBeVisible();
+   } else {
+    await openPortalView(page, name);
+    await expect(page.getByRole('heading',{level:1,name,exact:true})).toBeVisible();
+   }
    await page.screenshot({path:info.outputPath(`${name.replaceAll(' ','-')}.png`),fullPage:true});
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2);
    expect(overflow,`${name} has page overflow`).toBe(false);
@@ -206,7 +214,7 @@ for (const width of [1440,390]) {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await setup(page,v=>v,{compactPortal:true});
   for(const tabName of ['Cooperativas','PAs']) {
-   await page.getByRole('tab',{name:tabName,exact:true}).click();
+   await openAnalysis(page, tabName);
    await page.getByRole('button',{name:'Compartilhar resultado das unidades',exact:true}).click();
    const dialog=page.getByRole('dialog');
    await expect(dialog.getByRole('list',{name:'Fluxo do compartilhamento'})).toBeVisible();
@@ -230,34 +238,31 @@ for (const width of [1440,390]) {
  });
 }
 
-test('sidebar search, collapsed navigation and mobile fallback',async({page},info)=>{
- await page.setViewportSize({width:1440,height:1000});
- const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await setup(page,v=>v,{compactPortal:true});
- const nav=page.getByRole('navigation',{name:'Navegação principal',exact:true});
- const search=nav.getByRole('searchbox',{name:'Buscar no menu',exact:true});
- await search.fill('conferencia');
- await expect(nav.getByRole('button',{name:'Conferência da base',exact:true})).toBeVisible();
- await expect(nav.getByRole('button')).toHaveCount(2);
- await search.fill('nenhum-destino');
- await expect(nav.getByRole('status')).toHaveText('Nenhum item encontrado.');
- await search.press('Escape');
- await expect(nav.locator('.nav-item')).toHaveCount(10);
- await expect(nav.getByRole('button',{name:'Projeções de propostas',exact:true})).toBeVisible();
- const expandedLeft=await page.locator('.main-shell').evaluate(el=>el.getBoundingClientRect().left);
- await page.getByRole('button',{name:'Recolher menu',exact:true}).click();
+test('sidebar groups analyses and supports a compact rail and a mobile drawer', async ({ page }, info) => {
+ await page.setViewportSize({ width: 1440, height: 1000 });
+ const { errors } = await setup(page, value => value, { compactPortal: true });
+ const nav = portalMenu(page);
+ await revealAnalysisMenu(page);
+ await expect(analysisMenu(page).getByRole('button')).toHaveText(['Cooperativas', 'PAs', 'Período', 'Comparar anos', 'Simulação']);
+ await expect(nav.getByRole('button', { name: 'Projeções de proposta', exact: true })).toBeVisible();
+ await expect(nav.getByRole('button', { name: 'Metas atingidas', exact: true })).toHaveCount(0);
+ const expandedLeft = await page.locator('.main-shell').evaluate(el => el.getBoundingClientRect().left);
+ await page.getByRole('button', { name: 'Recolher menu', exact: true }).click();
  await expect(page.locator('.portal')).toHaveClass(/menu-collapsed/);
- await expect(nav.getByRole('button',{name:'Cadastro e metas',exact:true})).toBeVisible();
- expect(await page.locator('.main-shell').evaluate(el=>el.getBoundingClientRect().left)).toBeLessThan(expandedLeft);
- await nav.getByRole('button',{name:'Agenda',exact:true}).click();
- await expect(page.getByRole('heading',{level:1,name:'Agenda',exact:true})).toBeVisible();
- await page.screenshot({path:info.outputPath('menu-collapsed.png'),fullPage:true});
- await page.getByRole('button',{name:'Expandir menu',exact:true}).click();
- await search.fill('metas');
- await page.setViewportSize({width:390,height:844});
- await expect(nav.locator('.nav-item')).toHaveCount(10);
- await expect(page.getByRole('button',{name:'Recolher menu',exact:true})).toBeHidden();
- expect(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2)).toBe(false);
+ await expect(nav.getByRole('button', { name: 'Cadastro e metas', exact: true })).toBeVisible();
+ expect(await page.locator('.main-shell').evaluate(el => el.getBoundingClientRect().left)).toBeLessThan(expandedLeft);
+ await openPortalView(page, 'Agenda');
+ await expect(page.getByRole('heading', { level: 1, name: 'Agenda', exact: true })).toBeFocused();
+ await page.screenshot({ path: info.outputPath('menu-collapsed.png'), fullPage: true });
+ await page.getByRole('button', { name: 'Expandir menu', exact: true }).click();
+ await page.setViewportSize({ width: 390, height: 844 });
+ await expect(nav).toBeHidden();
+ await revealAnalysisMenu(page);
+ await expect(nav).toBeVisible();
+ await expect(analysisMenu(page).getByRole('button')).toHaveCount(5);
+ await page.keyboard.press('Escape');
+ await expect(page.getByRole('button', { name: 'Abrir menu', exact: true })).toBeFocused();
+ expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)).toBe(false);
  expect(errors).toEqual([]);
 });
 
@@ -304,7 +309,7 @@ for(const width of [1440,390]) test(`global sharing entry ${width}`,async({page}
 for(const width of [1440,390]) test(`action plan compact filters ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:1000});
  await setup(page,v=>v,{compactPortal:true});
- await page.getByRole('navigation',{name:'Navegação principal',exact:true}).getByRole('button',{name:'Plano de ação',exact:true}).click();
+ await openPortalView(page, 'Plano de ação');
  const panel=page.getByRole('region',{name:'Filtros da análise',exact:true});
  await expect(panel).toHaveClass(/filter-panel-compact/);
  await expect(panel.getByLabel('Cooperativa',{exact:true})).toHaveCount(1);
@@ -375,7 +380,7 @@ for(const width of [1440,390]) test(`pasted PA production preview and persisted 
  expect(saved.rows).toHaveLength(original.rows.length+1);
  expect(state.workspaceWrites[0]).toMatchObject({method:'PATCH',payload:{revision:2},filters:{owner_id:`eq.${owner}`,revision:'eq.1'}});
  await page.reload();
- await expect(page.getByRole('heading',{level:1,name:'Análises',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{level:1,name:'Centrais',exact:true})).toBeVisible();
  await expect(page.getByRole('region',{name:'Resultado do período',exact:true})).toBeVisible();
  expect(state.errors).toEqual([]);
  expect(state.writes).toEqual([]);expect(state.relationshipWrites).toEqual([]);
@@ -456,7 +461,7 @@ for(const width of [1440,390]) test(`base production paste with two portfolios $
  expect(saved.rows).toHaveLength(original.rows.length);
  expect(saved.rows.some(row=>row.source==='base'&&!row.cooperative)).toBe(false);
  await page.reload();await expect(page.getByRole('region',{name:'Resultado do período',exact:true})).toBeVisible();
- await page.getByRole('tab',{name:'Central',exact:true}).click();
+ await openAnalysis(page, 'Central');
  await page.getByRole('combobox',{name:'Central',exact:true}).first().selectOption('1002');
  await page.getByLabel('Período',{exact:true}).first().selectOption('month');
  await page.getByLabel('Mês de referência',{exact:true}).first().selectOption('0');
@@ -478,7 +483,7 @@ for(const width of [1440,390]) test(`goal periods, cascading PA filters and isol
  await page.setViewportSize({width,height:1000});
  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{write:async()=>{throw new DOMException('Use download for this test','NotAllowedError');}}}));
  const state=await setup(page,goalPeriodFixture,{compactPortal:true});
- await page.getByRole('navigation',{name:'Navegação principal',exact:true}).getByRole('button',{name:'Metas atingidas',exact:true}).click();
+ await openGoals(page);
  const alerts=page.getByRole('region',{name:'Metas atingidas por período',exact:true});
  const filters=alerts.getByRole('region',{name:'Filtros das metas atingidas',exact:true});
  const period=filters.getByRole('combobox',{name:'Período',exact:true});
@@ -534,9 +539,8 @@ for(const width of [1440,390]) test(`goal periods, cascading PA filters and isol
 for(const width of [1440,390])test(`audit fixes: unified PA pages, scope reset and account context ${width}`,async({page},info)=>{
  await page.setViewportSize({width,height:1000});
  const state=await setup(page,d=>{const source=d.rows.find(row=>row.source==='cadence');d.rows=[...d.rows.filter(row=>row.source!=='cadence'),...Array.from({length:103},(_,i)=>({...source,key:`cadence:${source.central}:${source.cooperative}:${100+i}:VN`,pa:String(100+i),name:`PA de teste ${i}`}))];return d;},{compactPortal:true});
- const nav=page.getByRole('navigation',{name:'Navegação principal',exact:true});
- await nav.getByRole('button',{name:'Cadência dos PAs',exact:true}).click();
- await expect(page.getByRole('tab',{name:'PAs',exact:true})).toHaveAttribute('aria-selected','true');
+ await openAnalysis(page, 'PAs');
+ await expect(page.getByRole('heading', { name: 'PAs', level: 1, exact: true })).toBeVisible();
  await expect(page.locator('.unit-results-table tbody>tr')).toHaveCount(50);
  const pages=page.getByRole('navigation',{name:'Paginação dos PAs',exact:true});
  await pages.getByRole('button',{name:'Próxima',exact:true}).click();await expect(page.locator('.unit-results-table tbody>tr')).toHaveCount(50);
@@ -544,8 +548,8 @@ for(const width of [1440,390])test(`audit fixes: unified PA pages, scope reset a
  const filters=page.getByRole('region',{name:'Filtros da análise',exact:true});
  await filters.getByRole('button',{name:/Mais filtros/}).click();
  await filters.getByLabel('Grupo do PA').selectOption('P1');
- await nav.getByRole('button',{name:'Análises',exact:true}).click();
- await expect(page.getByRole('tab',{name:'Central',exact:true})).toHaveAttribute('aria-selected','true');
+ await openAnalysis(page, 'Central');
+ await expect(page.getByRole('heading', { name: 'Centrais', level: 1, exact: true })).toBeVisible();
  await expect(page.getByRole('region',{name:'Resultado do período',exact:true})).toBeVisible();
  await page.getByLabel('Conta ativa',{exact:true}).click();await expect(page.locator('.account-menu')).toContainText('browser-test@example.com');
  await page.screenshot({path:info.outputPath(`audit-context-${width}.png`),fullPage:true});
@@ -554,7 +558,7 @@ for(const width of [1440,390])test(`audit fixes: unified PA pages, scope reset a
 
 test('audit fixes: operational action survives reload and rejects concurrent overwrite',async({page})=>{
  const state=await setup(page,d=>d,{compactPortal:true});
- await page.getByRole('navigation',{name:'Navegação principal',exact:true}).getByRole('button',{name:'Plano de ação',exact:true}).click();
+ await openPortalView(page, 'Plano de ação');
  await expect(page.getByLabel('Ordenar análise',{exact:true})).toHaveValue('priority');
  await page.locator('.action-card').first().click();
  let dialog=page.getByRole('dialog');await dialog.getByLabel('Responsável',{exact:true}).fill('Responsável persistente');
@@ -578,7 +582,7 @@ test('audit fixes: unavailable saved action blocks edits until retry succeeds',a
   return route.fallback();
  });
  try{
-  await page.reload();await page.getByRole('navigation',{name:'Navegação principal',exact:true}).getByRole('button',{name:'Plano de ação',exact:true}).click();
+  await page.reload();await openPortalView(page, 'Plano de ação');
   await page.locator('.action-card').first().click();const editor=page.locator('.action-editor');
   await expect(editor.getByLabel('Responsável',{exact:true})).toBeDisabled();await expect(editor.getByRole('button',{name:'Salvar ação',exact:true})).toBeDisabled();
   release();await expect(editor.getByRole('button',{name:'Tentar carregar plano',exact:true})).toBeVisible();
@@ -589,7 +593,7 @@ test('audit fixes: unavailable saved action blocks edits until retry succeeds',a
 
 test('audit fixes: validated calendar saves without changing targets or production',async({page},info)=>{
  const state=await setup(page,d=>d,{compactPortal:true,trackWorkspaceWrites:true});const before=structuredClone(state.workspaceRows[0].dataset);
- await page.getByRole('navigation',{name:'Navegação principal',exact:true}).getByRole('button',{name:'Cadastro e metas',exact:true}).click();
+ await openPortalView(page, 'Cadastro e metas');
  const calendar=page.locator('.calendar-settings');await calendar.locator('summary').click();await calendar.getByLabel('Datas sem expediente',{exact:true}).fill('2027-01-01');
  await calendar.getByRole('button',{name:'Salvar calendário',exact:true}).click();await expect(calendar.getByRole('alert')).toContainText('2026');expect(state.workspaceWrites).toHaveLength(0);
  await calendar.getByLabel('Datas sem expediente',{exact:true}).fill('2026-12-25');page.once('dialog',dialog=>dialog.accept());await calendar.getByRole('button',{name:'Salvar calendário',exact:true}).click();
@@ -605,7 +609,7 @@ test('audit fixes: clipboard differences and version restore preserve targets, u
  const review=dialog.getByRole('region',{name:'Diferenças da produção',exact:true});await expect(review).toContainText('Anterior');await expect(review).toContainText('Novo');await expect(review).toContainText('1.111,11');
  const csvEvent=page.waitForEvent('download');await review.getByRole('button',{name:'Baixar todas as diferenças',exact:true}).click();expect((await csvEvent).suggestedFilename()).toMatch(/conferencia-producao/);
  await dialog.getByRole('button',{name:'Atualizar produção',exact:true}).click();await expect(dialog).toBeHidden();
- await page.getByRole('navigation',{name:'Navegação principal',exact:true}).getByRole('button',{name:'Importações',exact:true}).click();const versions=page.getByRole('region',{name:'Histórico de atualizações',exact:true});
+ await openPortalView(page, 'Importações');const versions=page.getByRole('region',{name:'Histórico de atualizações',exact:true});
  await expect(versions).toContainText('Revisão 1');const membership=structuredClone(state.workspaceRows[0].dataset.registry.entities);
  page.once('dialog',dialog=>dialog.accept());await versions.getByRole('button',{name:'Restaurar produção',exact:true}).first().click();
  await expect.poll(()=>state.workspaceWrites.length).toBe(2);
@@ -617,10 +621,10 @@ test('audit fixes: clipboard differences and version restore preserve targets, u
 
 test('audit fixes: URL restores recorte and calendar month remains selectable in accumulated period',async({page})=>{
  const state=await setup(page,d=>d,{compactPortal:true});
- await page.getByRole('tab',{name:'Cooperativas',exact:true}).click();await page.getByRole('combobox',{name:'Central',exact:true}).selectOption('1002');await page.getByRole('combobox',{name:'Cooperativa',exact:true}).selectOption('1002:3017');
+ await openAnalysis(page, 'Cooperativas');await page.getByRole('combobox',{name:'Central',exact:true}).selectOption('1002');await page.getByRole('combobox',{name:'Cooperativa',exact:true}).selectOption('1002:3017');
  await page.getByLabel('Mês limite do acumulado',{exact:true}).selectOption('7');
- await page.reload();await expect(page.getByRole('tab',{name:'Cooperativas',exact:true})).toHaveAttribute('aria-selected','true');
+ await page.reload();await expect(page.getByRole('heading', { name: 'Cooperativas', level: 1, exact: true })).toBeVisible();
  await expect(page.getByRole('combobox',{name:'Central',exact:true})).toHaveValue('1002');await expect(page.getByRole('combobox',{name:'Cooperativa',exact:true})).toHaveValue('1002:3017');await expect(page.getByLabel('Mês limite do acumulado',{exact:true})).toHaveValue('7');
- await page.getByRole('tab',{name:'PAs',exact:true}).click();await page.goBack();await expect(page.getByRole('tab',{name:'Cooperativas',exact:true})).toHaveAttribute('aria-selected','true');
+ await openAnalysis(page, 'PAs');await page.goBack();await expect(page.getByRole('heading', { name: 'Cooperativas', level: 1, exact: true })).toBeVisible();
  expect(state.errors).toEqual([]);
 });

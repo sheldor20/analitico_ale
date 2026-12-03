@@ -1,3 +1,4 @@
+import { analysisItem, revealAnalysisMenu, openPortalView, openAnalysis } from './portal-navigation.mjs';
 import { portfolioFixture } from '../portfolio-fixture.mjs';
 import { upsertEntity, upsertPlanRow } from '../../lib/registry.mjs';
 import { money } from '../../lib/analytics.mjs';
@@ -115,7 +116,7 @@ export function registerUxTests({test,expect,setup,owner,created}) {
     await expect(panel.getByRole('button',{name:`Expandir ${label}`,exact:true})).toHaveAttribute('aria-expanded','false');
     await expect(content).toBeHidden();
   }
-  await page.getByRole('tab',{name:'Central',exact:true}).click();
+  await openAnalysis(page, 'Central');
   await expect(page.getByRole('region',{name:'Prioridades da carteira',exact:true})).toHaveCount(0);
   await expect(list).toBeHidden();
   await page.screenshot({path:testInfo.outputPath('compact-overview-desktop.png'),fullPage:true});
@@ -123,7 +124,7 @@ export function registerUxTests({test,expect,setup,owner,created}) {
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('compact-overview-320.png'),fullPage:true,style:'.sidebar, .skip-link { visibility: hidden !important; }'});
   await metrics.getByRole('button',{name:'Expandir indicadores do período',exact:true}).focus();await page.keyboard.press('Space');
-  await page.getByRole('tab',{name:'Cooperativas',exact:true}).click();
+  await openAnalysis(page, 'Cooperativas');
   await list.getByRole('button',{name:'Expandir lista de unidades',exact:true}).click();
   await page.getByRole('combobox',{name:'Ordenar análise',exact:true}).selectOption('production');
   await expect(selected).toBeChecked();
@@ -150,15 +151,16 @@ export function registerUxTests({test,expect,setup,owner,created}) {
   await years.locator('summary').click();await expect(years.getByRole('button',{name:'Recarregar cadastro salvo',exact:true})).toBeEnabled();await years.locator('summary').click();
   await page.getByRole('combobox',{name:'Período',exact:true}).selectOption('month');
   await page.getByRole('combobox',{name:'Mês de referência',exact:true}).selectOption('7');
-  await expect(page.getByRole('heading',{level:1,name:'Análises',exact:true})).toBeVisible();
-  await page.getByRole('tab',{name:'Central',exact:true}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Cooperativas',exact:true})).toBeVisible();
+  await openAnalysis(page, 'Central');
   const result=page.getByRole('region',{name:'Resultado do período',exact:true});
   const summary=page.getByRole('region',{name:'Resumo das unidades',exact:true});
   const resultBox=await result.boundingBox(),summaryBox=await summary.boundingBox();
   expect(summaryBox.y).toBeGreaterThanOrEqual(resultBox.y+resultBox.height);
   await expect(page.getByRole('region',{name:'Lista de unidades',exact:true})).toBeHidden();
   await expect(page.getByRole('region',{name:'Comparativo entre anos',exact:true})).toHaveCount(0);
-  await page.getByRole('tab',{name:'Cooperativas',exact:true}).focus();await page.keyboard.press('Enter');
+  await revealAnalysisMenu(page);
+  await analysisItem(page, 'Cooperativas').focus(); await page.keyboard.press('Enter');
   const list=page.getByRole('region',{name:'Lista de unidades',exact:true});
   await expect(list.getByRole('columnheader',{name:'GAP / Superação',exact:true})).toBeVisible();
   await expect(list.getByRole('columnheader',{name:'Projeção',exact:true})).toBeVisible();
@@ -173,11 +175,11 @@ export function registerUxTests({test,expect,setup,owner,created}) {
   await pas.getByRole('button',{name:'Fechar PAs',exact:true}).focus();await page.keyboard.press('Space');await expect(pas).toHaveCount(0);
   await alfa.click();
   await pas.getByRole('button',{name:'Ver histórico do PA 0 · PA Alfa zero',exact:true}).click();
-  await expect(page.getByRole('tab',{name:'Período',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('heading', { name: 'Período', level: 1, exact: true })).toBeVisible();
   await expect(page.getByRole('navigation',{name:'Trilha da análise',exact:true})).toContainText('PA 0');
   await expect(page.getByRole('table',{name:'Resultados mensais',exact:true}).locator('tbody tr')).toHaveCount(12);
   await page.getByRole('button',{name:'Voltar ao recorte anterior',exact:true}).click();
-  await expect(page.getByRole('tab',{name:'Cooperativas',exact:true})).toHaveAttribute('aria-selected','true');
+  await expect(page.getByRole('heading', { name: 'Cooperativas', level: 1, exact: true })).toBeVisible();
   await expect(alfa).toHaveAttribute('aria-expanded','true');await expect(pas).toContainText('PA Alfa zero');
   await pas.getByRole('button',{name:'Fechar PAs',exact:true}).click();
   await list.getByRole('button',{name:'Ver PAs de Cooperativa Beta',exact:true}).click();
@@ -195,19 +197,19 @@ export function registerUxTests({test,expect,setup,owner,created}) {
     }
     return dataset;
   });
-  await page.getByRole('tab',{name:'Simulação',exact:true}).click();
+  await openAnalysis(page, 'Simulação');
   await page.getByLabel('Aumento do ritmo futuro').focus();
   await page.keyboard.press('Home');
   for(let step=0;step<5;step++)await page.keyboard.press('ArrowRight');
   await expect(page.getByLabel('Aumento do ritmo futuro')).toHaveValue('25');
   await expect(page.getByRole('region',{name:'Simulação comercial',exact:true})).toContainText('Estimativa');
-  await page.getByRole('tab',{name:'Cooperativas',exact:true}).click();
+  await openAnalysis(page, 'Cooperativas');
   await expect(page.getByText('Simulação de ritmo +25% ativa · somente projeções',{exact:true})).toHaveCount(0);
-  await page.getByRole('tab',{name:'Simulação',exact:true}).click();
+  await openAnalysis(page, 'Simulação');
   await expect(page.getByLabel('Aumento do ritmo futuro')).toHaveValue('25');
   await page.getByRole('button',{name:'Restaurar premissas',exact:true}).click();
   await expect(page.getByLabel('Aumento do ritmo futuro')).toHaveValue('0');
-  await page.getByRole('button',{name:'Plano de ação',exact:true}).click();
+  await openPortalView(page, 'Plano de ação');
   await expect(page.getByRole('region',{name:'Lista de ações',exact:true})).toBeVisible();
   await expect(page.locator('.action-card')).toHaveCount(16);
   const laterAction=page.locator('.action-card').filter({has:page.getByText('Cooperativa adicional 13',{exact:true})});
@@ -218,7 +220,7 @@ export function registerUxTests({test,expect,setup,owner,created}) {
   await page.getByRole('combobox',{name:'Ordenar análise',exact:true}).selectOption('production');
   await page.getByLabel('Buscar cooperativa ou PA').fill('Alfa');await expect(page.locator('.action-card')).toHaveCount(1);
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:testInfo.outputPath('ux-actions-mobile.png'),fullPage:true});
-  await page.getByRole('button',{name:'Conferência da base',exact:true}).click();
+  await openPortalView(page, 'Conferência da base');
   await expect(page.getByRole('region',{name:'Comparativo entre anos',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Conferência das fontes',exact:true})).toBeVisible();
   await expect(page.getByText('REGRAS DE CÁLCULO',{exact:true})).toBeHidden();
@@ -242,7 +244,7 @@ export function registerUxTests({test,expect,setup,owner,created}) {
   await expect(page.getByLabel('Abrangência do período',{exact:true})).toContainText('JAN–SET/2026');
   expect(historicalReads).toBe(0);
   const comparison=page.getByRole('region',{name:'Comparativo entre anos',exact:true});
-  await page.getByRole('tab',{name:'Comparar anos',exact:true}).click();
+  await openAnalysis(page, 'Comparar anos');
   await expect(comparison.getByLabel('Dashboard comparativo',{exact:true})).toBeVisible();
   await expect(comparison.getByLabel('Resumo de 2026',{exact:true})).toContainText('1.600,00');
   await expect(comparison.getByLabel('Resumo de 2025',{exact:true})).toContainText('800,00');

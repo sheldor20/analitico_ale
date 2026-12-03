@@ -1,3 +1,4 @@
+import { openPortalView, openAnalysis, openGoals } from './portal-navigation.mjs';
 import { operationalFixture } from './operational-fixture.mjs';
 import { registerCnvTests } from './cnv-cases.mjs';
 import { registerAnalysisJourneyTests } from './analysis-journey-cases.mjs';
@@ -170,6 +171,12 @@ async function setup(page, transform = value => value, relationshipSeed = {}) {
       if (request.method() === 'DELETE') return answer([]);
       return answer(drafts.filter((entry) => `eq.${entry.entity_id}` === url.searchParams.get('entity_id')));
     }
+    if (request.method() === 'GET' && ['/rest/v1/commercial_cnv_actions', '/rest/v1/commercial_proposal_positions'].includes(url.pathname)) {
+      if (url.searchParams.get('owner_id') !== `eq.${owner}`) errors.push('Unexpected owner scope');
+      if (url.pathname.endsWith('commercial_proposal_positions') && url.searchParams.get('year') !== `eq.${dataset.year}`)
+        errors.push('Unexpected proposal year');
+      return answer([]);
+    }
     if (['/rest/v1/commercial_imports', '/rest/v1/commercial_actions'].includes(url.pathname)) return answer([]);
     errors.push(`Unexpected test request: ${request.method()} ${url.pathname}`); return answer([]);
   });
@@ -179,13 +186,19 @@ async function setup(page, transform = value => value, relationshipSeed = {}) {
   await login.getByLabel('Senha', { exact: true }).fill('Synthetic-only-password-123!');
   await login.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(login).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Análises', level: 1, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dashboard de gestão', level: 1, exact: true })).toBeVisible();
   if (relationshipSeed.workspaceMissing) await expect(page.getByRole('button', { name: 'Começar pelo cadastro manual', exact: true })).toBeVisible();
-  else await expect(page.getByRole('region', { name: 'Resultado do período', exact: true })).toBeVisible();
+  else {
+    await expect(page.getByRole('region', { name: 'Resultado consolidado', exact: true })).toBeVisible();
+    if (!relationshipSeed.managementHome) {
+      await page.goto('/?area=overview&tab=overview');
+      await expect(page.getByRole('region', { name: 'Resultado do período', exact: true })).toBeVisible();
+    }
+  }
   // Existing scenario tests start with controls exposed; dedicated UX tests
   // exercise the compact initial state before making this explicit choice.
-  if (!relationshipSeed.workspaceMissing && !relationshipSeed.compactPortal) {
-    await page.getByRole('tab', {name:'Cooperativas',exact:true}).click();
+  if (!relationshipSeed.workspaceMissing && !relationshipSeed.compactPortal && !relationshipSeed.managementHome) {
+    await openAnalysis(page, 'Cooperativas');
     const toggle=page.locator('.filter-toggle[aria-expanded="false"]');if(await toggle.count())await toggle.click();
   }
 
@@ -193,6 +206,23 @@ async function setup(page, transform = value => value, relationshipSeed = {}) {
 }
 const composer = (page) => page.getByRole('dialog', { name: 'Comunicar resultado' });
 async function selectAugust(dialog) { await dialog.getByLabel('Período da mensagem').selectOption('month'); await dialog.getByLabel('Mês de referência').selectOption('7'); }
+
+test('management home consolidates the monthly base and opens the mobile analysis menu', async ({ page }) => {
+  const { errors } = await setup(page, value => value, { managementHome: true });
+  const result = page.getByRole('region', { name: 'Resultado consolidado', exact: true });
+  await expect(result).toContainText(/R\$\s*81\.592,00/);
+  await expect(result).toContainText('31/08/2026');
+  await expect(page.getByRole('region', { name: 'Agenda de hoje', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'PAs que precisam de ação', exact: true })).toContainText('PA Beta zero');
+  await openGoals(page);
+  await expect(page.getByRole('region', { name: 'Metas atingidas por período', exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  await openAnalysis(page, 'PAs');
+  await expect(page.getByRole('heading', { name: 'PAs', level: 1, exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Abrir menu', exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
 
 test('proposal dashboard filters cooperative balances and saves a cutoff before annual forecasting', async ({ page }) => {
   const { errors } = await setup(page);
@@ -214,7 +244,7 @@ test('proposal dashboard filters cooperative balances and saves a cutoff before 
     return route.fulfill({ status: 200, headers, json: (request.headers().accept || '').includes('vnd.pgrst.object') ? position : [position] });
   });
 
-  await page.getByRole('button', { name: 'Projeções de propostas' }).click();
+  await openPortalView(page, 'Projeções de proposta');
   const cards = page.getByRole('region', { name: 'Posição informada' });
   const cancelled = cards.getByRole('article', { name: 'Canceladas' });
   await expect(cancelled).toContainText(/R\$\s*300,00/);
@@ -234,7 +264,7 @@ test('proposal dashboard filters cooperative balances and saves a cutoff before 
   await expect(cancelled).toContainText(/Projeção 31\/12.*201,66/);
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Projeções de propostas', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Projeções de proposta', level: 1 })).toBeVisible();
   await expect(cards.getByText('Data-base 30/06/2026')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(cancelled).toBeVisible();
@@ -299,7 +329,7 @@ test('desktop: contact isolation, dashboard, Outlook, WhatsApp, file and saved d
 
 test('central and PA use their own responsible contacts and original level', async ({ page }, testInfo) => {
   const { errors } = await setup(page);
-  await page.getByRole('tab',{name:'Central',exact:true}).click();
+  await openAnalysis(page, 'Central');
   await page.getByRole('button', { name: 'Compartilhar cenário de Central Bahia teste', exact: true }).click();
   const dialog = composer(page);
   await selectAugust(dialog);
@@ -315,7 +345,7 @@ test('central and PA use their own responsible contacts and original level', asy
   expect(centralText).toContain('Cooperativa Alfa: R$ 50,00');
   expect(centralText).not.toContain('PA Alfa zero');
   await dialog.getByRole('button', { name: 'Fechar comunicação', exact: true }).click();
-  await page.getByRole('button', { name: 'Cadência dos PAs', exact: true }).click();
+  await openAnalysis(page, 'PAs');
   await page.getByRole('button', { name: 'Compartilhar cenário de PA Alfa zero', exact: true }).click();
   await selectAugust(composer(page));
   await expect(composer(page).getByText('Paula Teste', { exact: true })).toBeVisible();
@@ -336,7 +366,7 @@ test('central and PA use their own responsible contacts and original level', asy
 test('mobile: fixed registry entry exposes usable communication without horizontal overflow', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errors } = await setup(page);
-  await page.getByRole('button', { name: 'Cadastro e metas', exact: true }).click();
+  await openPortalView(page, 'Cadastro e metas');
   await page.getByRole('button', { name: /PA Alfa zero/ }).click();
   await page.getByRole('button', { name: 'Gerar e-mail / WhatsApp', exact: true }).click();
   const dialog = composer(page);

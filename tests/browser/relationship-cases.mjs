@@ -1,3 +1,4 @@
+import { openPortalView, openAnalysis, openGoals } from './portal-navigation.mjs';
 // UI regressions share the authenticated, owner-scoped REST fixtures from portfolio.spec.
 export function registerRelationshipTests({ test, expect, setup, owner, created }) {
   test('relationships: hierarchy keeps each unit separate and validates and persists the commercial profile', async ({ page }, info) => {
@@ -9,7 +10,7 @@ export function registerRelationshipTests({ test, expect, setup, owner, created 
       profile('00000000-0000-0000-0000-000000000271', 'cooperative:1002:3017', { owner_id: '00000000-0000-0000-0000-000000000002', capital_notes: 'Informação de outro usuário' }),
       profile('00000000-0000-0000-0000-000000000272', 'cooperative:1002:3017', { workspace_year: 2025, capital_notes: 'Informação de outro ano' }),
     ] });
-    await page.getByRole('button', { name: 'Cadastro e metas', exact: true }).click();
+    await openPortalView(page, 'Cadastro e metas');
     await page.locator('.registry-list').getByRole('button', { name: /Central Bahia teste/ }).click();
     const central = page.getByRole('region', { name: 'Ficha de Central Bahia teste', exact: true });
     await expect(central.getByLabel('Condições do capital')).toHaveValue('Condições exclusivas da central');
@@ -47,7 +48,7 @@ export function registerRelationshipTests({ test, expect, setup, owner, created 
     await page.getByRole('navigation', { name: 'Hierarquia da unidade', exact: true }).getByRole('button', { name: 'Cooperativa Alfa', exact: true }).click();
     await expect(ficha.getByLabel('Taxa', { exact: true })).toHaveValue('0,035');
     await page.reload();
-    await page.getByRole('button', { name: 'Cadastro e metas', exact: true }).click();
+    await openPortalView(page, 'Cadastro e metas');
     await page.locator('.registry-list').getByRole('button', { name: /Cooperativa Alfa/ }).click();
     await expect(ficha.getByLabel('Modalidade de capital')).toHaveValue('Vinculado');
     await expect(ficha.getByLabel('Taxa', { exact: true })).toHaveValue('0,035');
@@ -69,7 +70,7 @@ export function registerRelationshipTests({ test, expect, setup, owner, created 
       appointment('00000000-0000-0000-0000-000000000282', 'Agenda privada de outro usuário', 'cooperative:1002:3017', '2026-09-10T12:00:00.000Z', { owner_id: '00000000-0000-0000-0000-000000000002' }),
       appointment('00000000-0000-0000-0000-000000000283', 'Agenda de outro ano', 'cooperative:1002:3017', '2025-09-10T12:00:00.000Z', { workspace_year: 2025 }),
     ] });
-    await page.getByRole('button', { name: 'Cadastro e metas', exact: true }).click();
+    await openPortalView(page, 'Cadastro e metas');
     await page.locator('.registry-list').getByRole('button', { name: /Cooperativa Alfa/ }).click();
     await page.locator('[aria-label="Seções da ficha"]').getByRole('button', { name: 'Agenda', exact: true }).click();
     const agenda = page.getByRole('region', { name: 'Agenda de Cooperativa Alfa', exact: true });
@@ -119,7 +120,7 @@ export function registerRelationshipTests({ test, expect, setup, owner, created 
     await expect(betaAgenda.getByText('Agenda da cooperativa Beta', { exact: true })).toBeVisible();
     await expect(betaAgenda.getByText('Treinamento prestamista revisado', { exact: true })).toHaveCount(0);
     await page.reload();
-    await page.getByRole('button', { name: 'Cadastro e metas', exact: true }).click();
+    await openPortalView(page, 'Cadastro e metas');
     await page.locator('.registry-list').getByRole('button', { name: /Cooperativa Alfa/ }).click();
     await page.locator('[aria-label="Seções da ficha"]').getByRole('button', { name: 'Agenda', exact: true }).click();
     await expect(revised.getByText('Concluído', { exact: true })).toBeVisible();
@@ -143,10 +144,10 @@ export function registerRelationshipTests({ test, expect, setup, owner, created 
       outbound.push(route.request().url());
       await route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>WhatsApp test handoff</title>' });
     });
-    await page.getByRole('tab',{name:'Central',exact:true}).click();
+    await openAnalysis(page, 'Central');
     const notice = page.getByRole('complementary', { name: 'Alerta de metas atingidas' });
     await expect(notice).toHaveCount(0);
-    await page.getByRole('navigation', { name: 'Navegação principal', exact: true }).getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     const alerts = page.getByRole('region', { name: 'Metas atingidas por período' });
     await expect(alerts.getByLabel('Mês de referência', { exact: true })).toHaveValue('7');
     for (const name of ['Central Bahia teste', 'Cooperativa Beta', 'PA Beta zero']) await expect(alerts.getByRole('heading', { name, exact: true })).toBeVisible();
@@ -191,7 +192,7 @@ export function registerRelationshipTests({ test, expect, setup, owner, created 
     await alerts.getByLabel('Mês de referência', { exact: true }).selectOption('7');
     await expect(beta.getByText('Lida', { exact: true })).toBeVisible();
     await page.reload();
-    await page.getByRole('button', { name: 'Metas atingidas', exact: true }).click();
+    await openGoals(page);
     await expect(beta.getByText('Lida', { exact: true })).toBeVisible();
     await expect(beta).toContainText('Comunicação registrada em');
     expect(relationshipReads.filter(read => read.table === 'commercial_goal_alert_states').every(read => read.filters.owner_id === `eq.${owner}` && read.filters.workspace_year === 'eq.2026')).toBe(true);

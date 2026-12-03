@@ -12,7 +12,7 @@ export function useRecorteLocation({owner,ready,state,restore,openYear,years}:{o
  },[ready,owner]);
  useEffect(()=>{
   if(!owner)return;
-  const pop=()=>{const next=readNavigation(window.location.search);setPending(Object.keys(next).length?next:{area:'overview',tab:'overview',central:'all',coop:'all',pa:'all',group:'all'});};
+  const pop=()=>{const next=readNavigation(window.location.search);setPending(Object.keys(next).length?next:{area:'dashboard',tab:'overview',central:'all',coop:'all',pa:'all',group:'all'});};
   window.addEventListener('popstate',pop);return()=>window.removeEventListener('popstate',pop);
  },[owner]);
  useEffect(()=>{

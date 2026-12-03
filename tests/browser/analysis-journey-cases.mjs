@@ -1,3 +1,4 @@
+import { analysisMenu, revealAnalysisMenu, openAnalysis } from './portal-navigation.mjs';
 import { upsertPlanRow } from '../../lib/registry.mjs';
 import { money } from '../../lib/analytics.mjs';
 import { readFile } from 'node:fs/promises';
@@ -5,8 +6,6 @@ import { readFile } from 'node:fs/promises';
 // All data and authenticated requests come from portfolio.spec.mjs's synthetic
 // workspace. These journeys must never read or write a production workspace.
 const tabs = ['Central', 'Cooperativas', 'PAs', 'Período', 'Comparar anos', 'Simulação'];
-const tablist = page => page.getByRole('tablist', { name: 'Análises comerciais', exact: true });
-const tab = (page, name) => tablist(page).getByRole('tab', { name, exact: true });
 const context = page => page.getByRole('region', { name: 'Contexto da análise', exact: true });
 const select = (root, name) => root.getByRole('combobox', { name, exact: true });
 const results = page => page.getByRole('region', { name: 'Resultado do período', exact: true });
@@ -71,11 +70,11 @@ async function downloadReportHtml(page, report, info, filename) {
 }
 
 export function registerAnalysisJourneyTests({ test, expect, setup }) {
-  test('analysis journey: overview has one decision sequence and six distinct accessible tabs', async ({ page }, info) => {
+  test('analysis journey: central overview keeps its decision sequence and analysis is grouped in the sidebar', async ({ page }, info) => {
     const { errors, writes, relationshipWrites } = await setup(page, value => value, { compactPortal: true });
-    await expect(tablist(page).getByRole('tab')).toHaveText(tabs);
-    await expect(tab(page, 'Central')).toHaveAttribute('aria-selected', 'true');
-    await expect(tablist(page).getByRole('tab', { selected: true })).toHaveCount(1);
+    await revealAnalysisMenu(page);
+    await expect(analysisMenu(page).getByRole('button')).toHaveText(tabs.slice(1));
+    await expect(page.getByRole('heading', { name: 'Centrais', level: 1, exact: true })).toBeVisible();
     const summary = page.getByRole('region', { name: 'Resumo das unidades', exact: true });
     await expect(results(page).getByRole('article')).toHaveCount(4);
     await expect(summary).toBeVisible();
@@ -87,10 +86,10 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     await page.setViewportSize({ width: 1440, height: 1100 });
     const screenIds = ['overview', 'units', 'pas', 'periods', 'comparison', 'simulation'];
     for (const [index, name] of tabs.entries()) {
-      await tab(page, name).click();
+      await openAnalysis(page, name);
       await page.screenshot({ path: info.outputPath(`analysis-screen-${screenIds[index]}.png`), fullPage: true });
     }
-    await tab(page, 'Central').click();
+    await openAnalysis(page, 'Central');
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: width === 1440 ? 1100 : 844 });
       for (const name of ['Ano do cadastro', 'Carteira', 'Central', 'Período']) await expect(select(page, name)).toBeVisible();
@@ -107,9 +106,8 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     await select(context(page), 'Período').selectOption('quarter');
     await select(context(page), 'Trimestre').selectOption('2');
     for (const name of tabs) {
-      await tab(page, name).click();
-      await expect(tab(page, name)).toHaveAttribute('aria-selected', 'true');
-      await expect(tablist(page).getByRole('tab', { selected: true })).toHaveCount(1);
+      await openAnalysis(page, name);
+      await expect(page.getByRole('heading', { name: name === 'Central' ? 'Centrais' : name, level: 1, exact: true })).toBeVisible();
       await expect(select(context(page), 'Central')).toHaveValue('1002');
       await expect(select(context(page), 'Carteira')).toHaveValue('VN');
       await expect(select(context(page), 'Período')).toHaveValue('quarter');
@@ -130,7 +128,7 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     await expect(kpis).toContainText('89,2%');
     await expect(kpis).toContainText(money(62228.33));
     await expect(page.getByText(/^Déficits das unidades:/i)).toHaveCount(0);
-    await tab(page, 'Cooperativas').click();
+    await openAnalysis(page, 'Cooperativas');
     await expect(units(page).locator('tr.unit-result-row')).toHaveCount(2);
     const table = units(page).getByRole('table', { name: 'Resultados das unidades filtradas', exact: true });
     await expect(table.getByRole('columnheader')).toHaveText(['Cooperativa', 'Meta', 'Realizado', 'Atingimento', 'GAP / Superação', 'Projeção', 'Ações']);
@@ -144,7 +142,7 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
   test('analysis journey: cooperative to PA history and return preserves the active unit, ordering and selection', async ({ page }, info) => {
     const { errors } = await setup(page, value => value, { compactPortal: true });
     await august(page);
-    await tab(page, 'Cooperativas').click();
+    await openAnalysis(page, 'Cooperativas');
     await select(units(page), 'Ordenar análise').selectOption('production');
     await unitRow(page, 'Cooperativa Alfa').getByRole('checkbox', { name: 'Selecionar Cooperativa Alfa', exact: true }).check();
     await unitRow(page, 'Cooperativa Alfa').getByRole('button', { name: /^Analisar cooperativa/ }).click();
@@ -156,11 +154,11 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     await history.scrollIntoViewIfNeeded();
     const scrollBefore = await page.evaluate(() => scrollY);
     await history.click();
-    await expect(tab(page, 'Período')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Período', level: 1, exact: true })).toBeVisible();
     await expect(breadcrumb(page)).toContainText('PA Alfa zero');
     await expect(page.getByRole('region', { name: 'Resultados por período', exact: true })).toContainText('PA Alfa zero');
     await page.getByRole('button', { name: 'Voltar ao recorte anterior', exact: true }).click();
-    await expect(tab(page, 'Cooperativas')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Cooperativas', level: 1, exact: true })).toBeVisible();
     await expect(select(context(page), 'Central')).toHaveValue('1002');
     await expect(select(context(page), 'Mês de referência')).toHaveValue('7');
     await expect(select(units(page), 'Ordenar análise')).toHaveValue('production');
@@ -184,15 +182,15 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     await august(page);
     await select(context(page), 'Mês de referência').selectOption('8');
     await select(context(page), 'Cooperativa').selectOption('1002:3017');
-    await tab(page, 'Cooperativas').click();
-    await expect(tab(page, 'Cooperativas')).toHaveAttribute('aria-selected', 'true');
+    await openAnalysis(page, 'Cooperativas');
+    await expect(page.getByRole('heading', { name: 'Cooperativas', level: 1, exact: true })).toBeVisible();
     await expect(units(page).locator('tr.unit-result-row')).toHaveCount(1);
     await expect(unitRow(page, 'Cooperativa Alfa')).toContainText('95%');
     await expect(select(context(page), 'Central')).toHaveValue('1002');
     await expect(select(context(page), 'Mês de referência')).toHaveValue('8');
     await unitRow(page, 'Cooperativa Alfa').getByRole('button', { name: /^Ver PAs/ }).click();
     await page.getByRole('region', { name: 'PAs da cooperativa', exact: true }).getByRole('button', { name: /^Abrir cadência/ }).click();
-    await expect(page.getByRole('heading', { name: 'Análises', level: 1, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'PAs', level: 1, exact: true })).toBeVisible();
     await expect(select(page, 'Central')).toHaveValue('1002');
     await expect(select(await advancedFilters(page), 'Cooperativa')).toHaveValue('1002:3017');
     await expect(select(page, 'Mês de referência')).toHaveValue('8');
@@ -205,7 +203,7 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
       actuals: [0, null, ...Array(6).fill(50), null, null, null, null], cutoff: '2026-08-31',
     }), { compactPortal: true });
     await august(page, '1002:3017');
-    await tab(page, 'Período').click();
+    await openAnalysis(page, 'Período');
     const periods = page.getByRole('region', { name: 'Resultados por período', exact: true });
     const monthly = periods.locator('tbody tr[data-period="month"]');
     await expect(monthly).toHaveCount(12);
@@ -242,7 +240,7 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     await august(page, '1002:3017');
     await select(context(page), 'Período').selectOption('annual');
     const actualBefore = await results(page).getByRole('article', { name: /Realizado/ }).locator('.kpi-value').innerText();
-    await tab(page, 'Simulação').click();
+    await openAnalysis(page, 'Simulação');
     const simulation = page.getByRole('region', { name: 'Simulação comercial', exact: true });
     await expect(simulation).toContainText(/Realizado/);
     await expect(simulation).toContainText(/Projeção atual/);
@@ -259,14 +257,14 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     await expect(simulated).not.toHaveText(await baseline.innerText());
     await expect(simulation.getByText('Realizado até o corte', { exact: true }).locator('..').locator('dd')).toHaveText(actualBefore);
     await page.screenshot({ path: info.outputPath('analysis-simulation-25-percent.png'), fullPage: true });
-    await tab(page, 'Central').click();
+    await openAnalysis(page, 'Central');
     await expect(results(page).getByRole('article', { name: /Realizado/ }).locator('.kpi-value')).toHaveText(actualBefore);
-    await tab(page, 'Simulação').click();
+    await openAnalysis(page, 'Simulação');
     await expect(uplift).toHaveValue('25');
     await simulation.getByRole('button', { name: /Restaurar/ }).click();
     await expect(uplift).toHaveValue('0');
     await expect(simulated).toHaveText(await baseline.innerText());
-    await tab(page, 'Central').click();
+    await openAnalysis(page, 'Central');
     await expect(results(page).getByRole('article', { name: /Realizado/ }).locator('.kpi-value')).toHaveText(actualBefore);
     expect(writes).toEqual([]); expect(workspaceWrites).toEqual([]); expect(errors).toEqual([]);
   });
@@ -279,14 +277,14 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     expect((await skip.boundingBox()).y).toBeGreaterThanOrEqual(0);
     await skip.press('Enter');
     await expect(page.locator('#conteudo')).toBeFocused();
-    await tab(page, 'Cooperativas').click();
+    await openAnalysis(page, 'Cooperativas');
     const table = units(page).getByRole('table', { name: 'Resultados das unidades filtradas', exact: true });
     await expect(table.locator('tbody > tr.unit-result-row')).toHaveCount(3);
     await skip.focus();
     await page.emulateMedia({ media: 'print' });
     await expect(skip).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Navegação principal', exact: true })).toBeHidden();
-    await expect(tablist(page)).toBeHidden();
+    await expect(analysisMenu(page)).toBeHidden();
     await expect(page.locator('.calculation-notes')).toBeHidden();
     await expect(table.locator('tbody > tr.unit-result-row')).toHaveCount(3);
     expect(await table.locator('thead').evaluate(node => getComputedStyle(node).display)).toBe('table-header-group');
@@ -309,7 +307,7 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     await august(page, '1002:3017');
     await select(context(page), 'Carteira').selectOption('both');
     await select(context(page), 'Período').selectOption('annual');
-    await tab(page, 'Simulação').click();
+    await openAnalysis(page, 'Simulação');
     const portfolios = [
       { metric: 'VN', label: 'Venda Nova', target: 1200, actual: 400, cutoff: '31/08/2026' },
       { metric: 'AR', label: 'Arrecadação', target: 12000, actual: 6300, cutoff: '10/09/2026' },
@@ -360,7 +358,7 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     const html = await downloadReportHtml(page, report, info, 'dual-portfolio-simulation-25.html');
     for (const value of ['Simulação de ritmo +25%', 'Central Bahia teste', 'Cooperativa Alfa', '31/08/2026', '10/09/2026', ...expectedRows.flatMap(row => [row.label, row.amount])]) expect(html).toContain(value);
     await report.getByRole('button', { name: 'Fechar compartilhamento do cenário', exact: true }).click();
-    await tab(page, 'Central').click();
+    await openAnalysis(page, 'Central');
     for (const item of before) await expect(page.locator(`[data-portfolio="${item.metric}"]`).locator('dd [data-field="actual"]')).toContainText(money(item.actual));
     expect(writes).toEqual([]); expect(workspaceWrites).toEqual([]); expect(relationshipWrites).toEqual([]); expect(errors).toEqual([]);
   });
@@ -388,7 +386,7 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
       const body = (request.headers().accept || '').includes('vnd.pgrst.object') ? selected[0] || null : selected;
       return route.fulfill({ status: 200, headers, contentType: 'application/json', body: JSON.stringify(body) });
     });
-    await tab(page, 'Cooperativas').click();
+    await openAnalysis(page, 'Cooperativas');
     const filters = await advancedFilters(page);
     await filters.locator('summary').filter({ hasText: 'Gerenciar anos' }).click();
     await filters.getByRole('button', { name: 'Recarregar cadastro salvo', exact: true }).click();
@@ -398,7 +396,7 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
     await august(page, '1002:3017');
     await select(context(page), 'Carteira').selectOption('both');
     await select(context(page), 'Período').selectOption('annual');
-    await tab(page, 'Comparar anos').click();
+    await openAnalysis(page, 'Comparar anos');
     for (const item of [
       { metric: 'VN', label: 'Venda Nova', other: 'Arrecadação', cutoff: '31/08/2026', current: 350, previous: 175, delta: 175 },
       { metric: 'AR', label: 'Arrecadação', other: 'Venda Nova', cutoff: '10/09/2026', current: 4900, previous: 2450, delta: 2450 },
@@ -426,7 +424,7 @@ export function registerAnalysisJourneyTests({ test, expect, setup }) {
       if (item.metric === 'VN') await downloadReportPng(page, report, expect, info, 'comparison-vn-2026-2025.png');
       await report.getByRole('button', { name: 'Fechar compartilhamento do cenário', exact: true }).click();
     }
-    await expect(tab(page, 'Comparar anos')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Comparar anos', level: 1, exact: true })).toBeVisible();
     await expect(select(context(page), 'Carteira')).toHaveValue('both');
     await expect(select(context(page), 'Período')).toHaveValue('annual');
     expect(writes).toEqual([]); expect(workspaceWrites).toEqual([]); expect(relationshipWrites).toEqual([]); expect(errors).toEqual([]);
