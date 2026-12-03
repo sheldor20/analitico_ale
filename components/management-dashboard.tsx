@@ -19,7 +19,6 @@ type Props = {
   historical: boolean;
   openGoals: boolean;
   central: string;
-  centralCount: number;
   onAgenda: () => void;
   onCentral: (central?: string) => void;
   onPa: (row?: Priority) => void;
@@ -31,7 +30,7 @@ const dateLabel = (value: string) => value.split('-').reverse().join('/');
 const shortMonth = (month: string) => month.charAt(0) + month.slice(1).toLowerCase();
 const barWidth = (value: number, scale: number) => `${Math.min(100, Math.max(0, value / scale * 100))}%`;
 
-export default function ManagementDashboard({ dataset, userId, historical, openGoals, central, centralCount, onAgenda, onCentral, onPa, onPeriods }: Props) {
+export default function ManagementDashboard({ dataset, userId, historical, openGoals, central, onAgenda, onCentral, onPa, onPeriods }: Props) {
   const today = useCalendarToday();
   const todayLabel = new Intl.DateTimeFormat('pt-BR', {
     weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
@@ -67,7 +66,8 @@ export default function ManagementDashboard({ dataset, userId, historical, openG
   const { annual, centrals, cutoff, latestCutoff, monthly, priorities, paCount, goalTargets, goals, goalMonth } = useMemo(() => {
     const rows = analysisRows(dataset);
     const scopedRows = central === 'all' ? rows : rows.filter(row => row.central === central);
-    const base = aggregate(scopedRows.filter(row => row.source === 'base' && row.metric === 'VN'), 'central');
+    const baseRows = scopedRows.filter(row => row.source === 'base');
+    const base = aggregate(baseRows.filter(row => row.metric === 'VN'), 'central');
     const options = { year: dataset.year, period: 'annual', month: 11 };
     const centrals = base.map(row => analyze(row, options))
       .sort((a, b) => (b.actual ?? -Infinity) - (a.actual ?? -Infinity));
@@ -81,14 +81,14 @@ export default function ManagementDashboard({ dataset, userId, historical, openG
     const priorities = points.map(row => analyze(row, options))
       .filter(row => row.complete && !row.annualConflict && (row.projectionGap ?? (row.remainingDays === 0 ? row.gap : 0) ?? 0) > 0)
       .sort((a, b) => ((b.projectionGap ?? b.gap) ?? 0) - ((a.projectionGap ?? a.gap) ?? 0) || a.name.localeCompare(b.name, 'pt-BR'));
-    const collection = aggregate(scopedRows.filter(row => row.source === 'base' && row.metric === 'AR'), 'central')
-      .map(row => analyze(row, options));
+    const units = aggregate(baseRows, 'cooperative');
     const goalTargets = [
-      { label: 'Meta de Venda Nova', results: centrals },
-      { label: 'Meta de Arrecadação', results: collection },
-    ].map(({ label, results }) => {
+      { label: 'Meta de Venda Nova', portfolio: 'VN' },
+      { label: 'Meta de Arrecadação', portfolio: 'AR' },
+    ].map(({ label, portfolio }) => {
+      const results = units.filter(row => row.metric === portfolio).map(row => analyze(row, options));
       const registered = results.filter(row => row.target != null);
-      return { label, value: summarize(registered).target, count: registered.length };
+      return { label, value: summarize(registered).target, count: registered.length, total: results.length };
     });
     const goalMonth = defaultGoalAlertMonth(dataset);
     return {
@@ -115,9 +115,9 @@ export default function ManagementDashboard({ dataset, userId, historical, openG
       <p>{position}</p>
       <h3 className="management-targets-heading" id="management-targets">Metas anuais</h3>
       <dl className="management-stats management-targets" aria-labelledby="management-targets">
-        {goalTargets.map(({ label, value, count }) => <div key={label}>
+        {goalTargets.map(({ label, value, count, total }) => <div key={label}>
           <dt>{label}</dt><dd>{value == null ? 'Sem meta cadastrada' : money(value)}</dd>
-          {count > 0 && count < centralCount && <small>{count} de {centralCount} centrais com meta</small>}
+          {count > 0 && count < total && <small>{count} de {total} unidades com meta</small>}
         </div>)}
       </dl>
       <dl className="management-stats management-vn-stats">

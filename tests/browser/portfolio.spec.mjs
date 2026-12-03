@@ -233,7 +233,7 @@ test('management goals follow the selected central and restore it from the URL',
   await expect(central).toHaveValue('all');
   await expect(target('Meta de Venda Nova')).toContainText(/R\$\s*122\.388,00/);
   await expect(target('Meta de Arrecadação')).toContainText(/R\$\s*12\.000,00/);
-  await expect(target('Meta de Arrecadação')).toContainText('1 de 2 centrais com meta');
+  await expect(target('Meta de Arrecadação')).toContainText('1 de 3 unidades com meta');
 
   await central.selectOption('1002');
   await expect(target('Meta de Venda Nova')).toContainText(/R\$\s*2\.400,00/);

@@ -1300,7 +1300,7 @@ export default function Dashboard() {
           ) : managementView && dataset && user ? (
             <ManagementDashboard key={`${user.id}:${dataset.year}:${historical}:${view}`}
               dataset={dataset} userId={user.id} historical={historical} openGoals={view === 'alerts'}
-              central={managementCentral} centralCount={managementCentral === 'all' ? centralOptions.length : 1}
+              central={managementCentral}
               onAgenda={() => navigate('agenda')} onCentral={id => openManagementAnalysis('overview', undefined, id ?? managementCentral)}
               onPa={row => openManagementAnalysis('pas', row, managementCentral)} onPeriods={() => openManagementAnalysis('periods', undefined, managementCentral)} />
           ) : view === "agenda" && dataset && user ? (
