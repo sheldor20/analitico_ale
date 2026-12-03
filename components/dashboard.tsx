@@ -502,11 +502,13 @@ export default function Dashboard() {
     return true;
   }
   function openAnalysisFromMenu(tab: AnalysisTab) {
-    if (!navigate('overview')) return false;
-    changeAnalysisTab(tab, false);
+    const enteringAnalysis = view !== 'overview';
+    if (enteringAnalysis && !navigate('overview')) return false;
+    setMobileMenuOpen(false);
+    changeAnalysisTab(tab, !enteringAnalysis);
     requestAnimationFrame(() => {
       headingRef.current?.focus({ preventScroll: true });
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (enteringAnalysis) window.scrollTo({ top: 0, behavior: 'instant' });
     });
     return true;
   }
@@ -593,7 +595,7 @@ export default function Dashboard() {
   }
   function returnToRoot() {
     if(drillHistory.length){const first=drillHistory[0];setDrillHistory([first]);requestAnimationFrame(()=>restoreSnapshot(first));return;}
-    navigate('dashboard');
+    changeAnalysisTab('overview');
   }
   function restoreSnapshot(previous:FilterSnapshot,history:FilterSnapshot[]=[]){
     setView(previous.view);setAnalysisTab(previous.tab);setUnitLayout(previous.unitLayout);setSource(previous.source);setMetric(previous.metric);setCentral(previous.central);setCoop(previous.coop);setPa(previous.pa);setGroup(previous.group);setLevel(previous.level);setSearch(previous.search);setStatusFilter(previous.status);setSortBy(previous.sortBy);setMonth(previous.month);setPeriod(previous.period);setUplift(previous.uplift);setExpandedPaKey(previous.expandedPaKey);setPriorityFocus(previous.priorityFocus);setRowSelection(previous.selection);setExpandedCoops(previous.expandedCoops);setDrillHistory(history);requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:previous.scrollY,behavior:'instant'})));
@@ -1327,8 +1329,8 @@ export default function Dashboard() {
             </div>
           ) : (
             <>
-              {view==='overview'&&(central!=='all'||drillHistory.length>0)&&<AnalysisBreadcrumb items={[
-                {label:'Início do recorte',onClick:returnToRoot},
+              {view==='overview'&&(analysisTab!=='overview'||central!=='all'||drillHistory.length>0)&&<AnalysisBreadcrumb items={[
+                {label:'Centrais',onClick:returnToRoot},
                 ...(central!=='all'?[{label:centralOptions.find(([id])=>id===central)?.[1]??`Central ${central}`,onClick:()=>returnToAncestor('central')}]:[]),
                 ...(coop!=='all'?[{label:cooperatives.find(([id])=>id===coop)?.[1]??`Cooperativa ${coop.split(':')[1]}`,onClick:()=>returnToAncestor('cooperative')}]:[]),
                 ...(pa!=='all'?[{label:paOptions.find(([id])=>id===pa)?.[1]??`PA ${pa.split(':').at(-1)}`}]:[]),
@@ -1341,7 +1343,7 @@ export default function Dashboard() {
                 {(view==='actions'||view==='overview'&&['overview','units','pas','periods','comparison','simulation'].includes(analysisTab))&&<label>Cooperativa<select aria-label="Cooperativa" value={coop} disabled={central==='all'} onChange={event=>{setCoop(event.target.value);setPa('all');setExpandedCoops([]);setPriorityFocus(null);}}><option value="all">{central==='all'?'Selecione uma central':'Todas as cooperativas'}</option>{cooperatives.map(([id,name])=><option key={id} value={id}>{name.replace('SICOOB ','')}</option>)}</select></label>}
                 <PeriodSelector followCurrentMonth={followCurrentMonth} showCoverage={!(view==='actions'||view==='overview'&&['overview','units','pas','periods','comparison','simulation'].includes(analysisTab))} period={period} month={month} year={dataset?.year??config.year} onPeriodChange={setPeriod} onMonthChange={setMonth}/>
               </>:undefined} description={view==='audit'?scopeLabel:[metricName(selectedMetric),scopeLabel,periodDescription,cutoff?`Corte ${shortDate(cutoff)}`:'Sem corte',...new Set(displayed.map(row=>row.phase)),statusFilter!=='all'?({attention:'Precisam de atenção',track:'Em rota / meta atingida',missing:'Dados ou metas pendentes'} as Record<string,string>)[statusFilter]:'',search?`Busca: ${search}`:''].filter(Boolean).join(' · ')} onReset={resetFilters} active={pa!=='all'||central!=='all'||coop!=='all'||group!=='all'||Boolean(search)||statusFilter!=='all'||uplift>0}>
-                {(view==='actions'||view==='overview'&&['periods','comparison','simulation'].includes(analysisTab))&&<label>Base<select value={effectiveSource} onChange={event=>{setSource(event.target.value as 'base'|'cadence');setPa('all');setGroup('all');setSearch('');setStatusFilter('all');}}><option value="base">Cooperativas</option><option value="cadence">Cadência PA</option></select></label>}
+                {(view==='actions'||view==='overview'&&['periods','comparison','simulation'].includes(analysisTab))&&<label>Fonte<select value={effectiveSource} onChange={event=>{setSource(event.target.value as 'base'|'cadence');setPa('all');setGroup('all');setSearch('');setStatusFilter('all');}}><option value="base">Cooperativas</option><option value="cadence">Cadência PA</option></select></label>}
                 {view==='audit'&&<label>Central<select aria-label="Central" value={central} onChange={event=>{setCentral(event.target.value);setCoop('all');}}><option value="all">Todas as centrais</option>{centralOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
                 {view!=='actions'&&view!=='overview'&&<label>Cooperativa<select value={coop} onChange={event=>{setCoop(event.target.value);setPa('all');setExpandedCoops([]);if(event.target.value!=='all')setCentral(event.target.value.split(':')[0]);}}><option value="all">Todas as cooperativas</option>{cooperatives.map(([id,name])=><option key={id} value={id}>{name.replace('SICOOB ','')}</option>)}</select></label>}
                 {view!=='audit'&&effectiveSource==='cadence'&&<><label>Grupo do PA<select aria-label="Grupo do PA" value={group} onChange={event=>{setGroup(event.target.value);setPa('all');}}><option value="all">Todos os grupos</option>{groups.map(item=><option key={item} value={item}>{item}</option>)}</select></label><label>PA<select aria-label="PA" value={pa} onChange={event=>{setPa(event.target.value);if(event.target.value!=='all'){const [parentCentral,parentCoop]=event.target.value.split(':');setCentral(parentCentral);setCoop(`${parentCentral}:${parentCoop}`);}}}><option value="all">Todos os PAs</option>{paOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></>}

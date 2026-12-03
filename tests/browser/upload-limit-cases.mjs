@@ -1,3 +1,4 @@
+import { openAnalysis } from './portal-navigation.mjs';
 import ExcelJS from 'exceljs';
 import { createEmptyDataset } from '../../lib/registry.mjs';
 import { money } from '../../lib/analytics.mjs';
@@ -29,7 +30,7 @@ export function registerUploadLimitTests({test,expect,setup,owner}) {
     expect(rows[0].actuals).toEqual([-25.5,0,null,0,0,0,0,987.65,null,null,null,null]);
     // A reload must recover the saved normalization, not just the in-memory import.
     await page.reload();
-    await page.getByRole('navigation',{name:'Navegação principal',exact:true}).getByRole('button',{name:'Cadência dos PAs',exact:true}).click();
+    await openAnalysis(page, 'PAs');
     await page.locator('.filter-toggle[aria-expanded="false"]').click();
     await page.getByRole('combobox',{name:'Período',exact:true}).selectOption('month');
     await page.getByRole('combobox',{name:'Mês de referência',exact:true}).selectOption('7');

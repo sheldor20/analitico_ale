@@ -68,7 +68,7 @@ export default function ManagementDashboard({ dataset, userId, historical, openG
     const options = { year: dataset.year, period: 'annual', month: 11 };
     const centrals = base.map(row => analyze(row, options))
       .sort((a, b) => (b.actual ?? -Infinity) - (a.actual ?? -Infinity));
-    const dates = base.filter(row => row.actuals.some(value => value != null))
+    const dates = base.filter(row => row.actuals.some((value: number | null) => value != null))
       .flatMap(row => [row.cutoffMin ?? row.cutoff, row.cutoff])
       .filter(date => date.startsWith(`${dataset.year}-`)).sort();
     const monthly = MONTHS.map((label, month) => ({

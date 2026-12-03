@@ -1,3 +1,4 @@
+import { openAnalysis } from './portal-navigation.mjs';
 import { readFile } from 'node:fs/promises';
 import { money } from '../../lib/analytics.mjs';
 import { managementFixture } from './management-period-cases.mjs';
@@ -49,7 +50,7 @@ async function chooseCohort(page) {
   await select(page, 'Mês de referência').selectOption('7');
   await page.getByLabel('Buscar cooperativa ou PA').fill('Alfa');
   await select(page, 'Filtrar situação').selectOption('track');
-  await page.getByRole('tab',{name:'Período',exact:true}).click();
+  await openAnalysis(page, 'Período');
   await select(panel(page), 'Ordenar períodos').selectOption('attainment-desc');
 }
 

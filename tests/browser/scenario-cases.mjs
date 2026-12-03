@@ -1,3 +1,4 @@
+import { openAnalysis } from './portal-navigation.mjs';
 import { step, customize, emailDelivery, whatsappDelivery, openIndividualCommunication } from './composer-navigation.mjs';
 import { portfolioFixture } from '../portfolio-fixture.mjs';
 export function registerScenarioTests({test,expect,setup,composer,owner,created}) {
@@ -6,9 +7,9 @@ export function registerScenarioTests({test,expect,setup,composer,owner,created}
     await page.getByRole('combobox',{name:'Central',exact:true}).selectOption('1002');
     await page.getByRole('combobox',{name:'Período',exact:true}).selectOption('month');
     await page.getByRole('combobox',{name:'Mês de referência',exact:true}).selectOption('7');
-    await page.getByRole('tab',{name:'Central',exact:true}).click();
+    await openAnalysis(page, 'Central');
     await expect(page.getByRole('region',{name:'Resumo das unidades',exact:true}).locator('tbody tr')).toHaveCount(1);
-    await page.getByRole('tab',{name:'Cooperativas',exact:true}).click();
+    await openAnalysis(page, 'Cooperativas');
     await page.getByLabel('Ordenar análise').selectOption('attainment-desc');
     const table=page.locator('.table-panel tbody');
     await expect(table.locator('tr').first()).toContainText('Cooperativa Beta');
@@ -44,7 +45,7 @@ export function registerScenarioTests({test,expect,setup,composer,owner,created}
     await page.getByRole('combobox',{name:'Central',exact:true}).selectOption('1002');
     await page.getByRole('combobox',{name:'Período',exact:true}).selectOption('ytd');
     await expect(page.getByLabel('Abrangência do período',{exact:true})).toContainText('JAN–SET/2026');
-    await page.getByRole('tab',{name:'Comparar anos',exact:true}).click();
+    await openAnalysis(page, 'Comparar anos');
     const comparison=page.getByRole('region',{name:'Comparativo entre anos',exact:true});
     await expect(comparison.getByRole('combobox',{name:'Comparar 2026 com',exact:true})).toHaveValue('2025');
     await expect(comparison).toContainText('JAN a AGO');

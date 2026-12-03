@@ -1,3 +1,4 @@
+import { openPortalView } from './portal-navigation.mjs';
 import { readFile } from 'node:fs/promises';
 
 const CNV_BUCKET = 'commercial-cnv-regulations';
@@ -121,7 +122,7 @@ export function registerCnvTests({ test, expect, setup, owner, created }) {
   const importInput = page => panel(page).getByLabel('Importar PDF de uma ação CNV', { exact: true });
   const confirmReviewed = dialog => dialog.getByRole('checkbox', { name: /^Conferi o período, os produtos e os critérios/ });
   async function enterCnv(page) {
-    await page.getByRole('navigation', { name: 'Navegação principal', exact: true }).getByRole('button', { name: 'Ações CNV', exact: true }).click();
+    await openPortalView(page, 'Ações CNV');
     await expect(panel(page).getByRole('button', { name: 'Importar regulamento PDF', exact: true })).toBeEnabled();
   }
   async function fillDraft(dialog, title = 'Ação CNV sintética revisada') {

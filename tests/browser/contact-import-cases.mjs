@@ -1,3 +1,4 @@
+import { openPortalView } from './portal-navigation.mjs';
 import ExcelJS from 'exceljs';
 import { emailDelivery, whatsappDelivery } from './composer-navigation.mjs';
 
@@ -63,7 +64,7 @@ export function registerContactImportTests({ test, expect, setup, owner, created
       [1002, 9999, 'Cooperativa desconhecida sintética', 666666, 'desconhecido@example.com', ''],
       [1002, 3025, 'Cooperativa Beta', 555555, 'telefone-revisado@example.com', '(71) 98888-4444 / (71) 98888-5555'],
     ]);
-    await page.getByRole('button', { name: 'Cadastro e metas', exact: true }).click();
+    await openPortalView(page, 'Cadastro e metas');
     await page.getByRole('button', { name: 'Importar contatos', exact: true }).click();
     const dialog = importDialog(page);
     await dialog.getByLabel('Planilha de contatos', { exact: true }).setInputFiles(file);
@@ -113,7 +114,7 @@ export function registerContactImportTests({ test, expect, setup, owner, created
     await dialog.getByRole('button', { name: 'Fechar importação de contatos', exact: true }).click();
     await page.reload();
     await page.setViewportSize({ width: 1440, height: 1100 });
-    await page.getByRole('button', { name: 'Cadastro e metas', exact: true }).click();
+    await openPortalView(page, 'Cadastro e metas');
     await page.locator('.registry-list').getByRole('button', { name: /Cooperativa Alfa/ }).click();
     await page.getByRole('button', { name: 'Contatos', exact: true }).click();
     const responsible = page.getByRole('region', { name: 'Responsáveis de Cooperativa Alfa', exact: true });
@@ -144,7 +145,7 @@ export function registerContactImportTests({ test, expect, setup, owner, created
     const gate = { fail: true };
     const { errors, contactRows, contactImports, contactReads, writes, relationshipWrites } = await setup(page, value => value,
       { contacts: [], importContacts: importEndpoint(owner, created, gate) });
-    await page.getByRole('button', { name: 'Cadastro e metas', exact: true }).click();
+    await openPortalView(page, 'Cadastro e metas');
     await page.getByRole('button', { name: 'Importar contatos', exact: true }).click();
     const dialog = importDialog(page);
     await dialog.getByLabel('Planilha de contatos', { exact: true }).setInputFiles(await workbookFile([

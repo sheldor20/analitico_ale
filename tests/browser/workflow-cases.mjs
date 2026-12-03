@@ -1,3 +1,4 @@
+import { openAnalysis } from './portal-navigation.mjs';
 import { readFile } from 'node:fs/promises';
 import ExcelJS from 'exceljs';
 import { upsertEntity, upsertPlanRow } from '../../lib/registry.mjs';
@@ -85,7 +86,7 @@ export function registerWorkflowTests({ test, expect, setup }) {
     await select(page, 'Filtrar situação').selectOption('attention');
     await page.getByRole('button', { name: 'Ver PAs de Cooperativa Alfa', exact: true }).click();
     await page.getByRole('button', { name: 'Abrir cadência de Cooperativa Alfa', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Análises', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'PAs', exact: true })).toBeVisible();
     await expect(select(page, 'Cooperativa')).toHaveValue('1002:3017');
     await expect(select(page, 'Trimestre')).toHaveValue('2');
     await expect(select(page, 'Filtrar situação')).toHaveValue('all');
@@ -130,7 +131,7 @@ export function registerWorkflowTests({ test, expect, setup }) {
     await expect(frame(page).locator('body')).toContainText('AGO/2026');
     await expect(frame(page).locator('body')).not.toContainText('Outra central');
     await cooperatives.getByRole('button', { name: 'Fechar compartilhamento', exact: true }).click();
-    await page.getByRole('navigation', { name: 'Navegação principal', exact: true }).getByRole('button', { name: 'Cadência dos PAs', exact: true }).click();
+    await openAnalysis(page, 'PAs');
     await select(page, 'Cooperativa').selectOption('1002:3017');
     await select(page, 'Ordenar análise').selectOption('production');
     await openGenerator(page, 'PAs da seleção', 'Imagem para WhatsApp');
@@ -152,7 +153,7 @@ export function registerWorkflowTests({ test, expect, setup }) {
 
   test('workflow: explicit CSV and Excel selections preserve compound identities, exact negative amounts and incomplete totals', async ({ page }) => {
     const { errors, writes, relationshipWrites } = await setup(page, workflowFixture);
-    await page.getByRole('navigation', { name: 'Navegação principal', exact: true }).getByRole('button', { name: 'Cadência dos PAs', exact: true }).click();
+    await openAnalysis(page, 'PAs');
     await august(page);
     await list(page).locator('summary').filter({hasText:'Selecionar para exportar'}).click();
     const selectAll = await list(page).getByRole('checkbox', { name: 'Selecionar todas as unidades filtradas', exact: true }).boundingBox();
@@ -231,7 +232,7 @@ export function registerWorkflowTests({ test, expect, setup }) {
       entityId: 'pa:1002:3017:0', metric: 'VN', targets: Array(12).fill(100), annualTarget: 1200,
       actuals: [...Array(8).fill(225), null, null, null, null], cutoff: '2026-08-31',
     }), { kind: 'pa', central: '1002', cooperative: '3017', pa: '3', name: 'PA Sem produção informada', group: 'P2' }, 'pa:1002:3017:3'));
-    await page.getByRole('navigation', { name: 'Navegação principal', exact: true }).getByRole('button', { name: 'Cadência dos PAs', exact: true }).click();
+    await openAnalysis(page, 'PAs');
     await august(page);
     await select(page, 'Central').selectOption('1002');
     await select(page, 'Cooperativa').selectOption('1002:3017');

@@ -1,3 +1,4 @@
+import { openPortalView, openAnalysis } from './portal-navigation.mjs';
 import { createEmptyDataset } from '../../lib/registry.mjs';
 import { step } from './composer-navigation.mjs';
 
@@ -39,7 +40,7 @@ export function registerRegistryOnboardingTests({test,expect,setup,owner}) {
       ['central:3456','Central Exemplo'],['cooperative:3456:6789','Cooperativa Exemplo'],
     ]);
     await page.reload();
-    await page.getByRole('navigation',{name:'Navegação principal',exact:true}).getByRole('button',{name:'Cadastro e metas',exact:true}).click();
+    await openPortalView(page, 'Cadastro e metas');
     await expect(registry.locator('.registry-list').getByRole('button')).toHaveCount(2);
     await registry.locator('.registry-list').getByRole('button',{name:/Cooperativa Exemplo/}).click();
     await expect(registry.getByRole('navigation',{name:'Hierarquia da unidade',exact:true})).toContainText('Central Exemplo');
@@ -50,7 +51,7 @@ export function registerRegistryOnboardingTests({test,expect,setup,owner}) {
     await expect(frame.locator('[data-communication-header]')).toContainText('Central Exemplo');
     await expect(frame.locator('body')).not.toContainText(/Bahia|Nordeste|1002|2007/i);
     await composer.getByRole('button',{name:'Fechar comunicação',exact:true}).click();
-    await page.getByRole('navigation',{name:'Navegação principal',exact:true}).getByRole('button',{name:'Análises',exact:true}).click();
+    await openAnalysis(page, 'Central');
     const central=page.getByRole('combobox',{name:'Central',exact:true});
     expect(await central.locator('option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['all','3456']);
     await central.selectOption('3456');
@@ -58,8 +59,8 @@ export function registerRegistryOnboardingTests({test,expect,setup,owner}) {
     expect(await cooperative.locator('option').evaluateAll(nodes=>nodes.map(node=>node.value))).toEqual(['all','3456:6789']);
     await cooperative.selectOption('3456:6789');
     await expect(page.getByRole('region',{name:'Resumo das unidades',exact:true})).toContainText('Central Exemplo');
-    await page.getByRole('tab',{name:'Cooperativas',exact:true}).click();
-    await expect(page.getByRole('tab',{name:'Cooperativas',exact:true})).toHaveAttribute('aria-selected','true');
+    await openAnalysis(page, 'Cooperativas');
+    await expect(page.getByRole('heading', { name: 'Cooperativas', level: 1, exact: true })).toBeVisible();
     await expect(page.getByRole('region',{name:'Lista de unidades',exact:true})).toContainText('Cooperativa Exemplo');
     await expect(central).toHaveValue('3456');
     await page.locator('.filter-toggle[aria-expanded="false"]').click();

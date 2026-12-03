@@ -1,4 +1,4 @@
-const navigate = (page, name) => page.getByRole('navigation', { name: 'Navegação principal', exact: true }).getByRole('button', { name, exact: true }).click();
+import { openPortalView } from './portal-navigation.mjs';
 const consolidated = page => page.getByRole('region', { name: 'Agenda consolidada', exact: true });
 const appointmentCard = (page, title) => consolidated(page).getByRole('article').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
@@ -28,7 +28,7 @@ function agendaSeed(owner, created) {
 export function registerConsolidatedAgendaTests({ test, expect, setup, owner, created }) {
   test('consolidated agenda: direct creation accepts a same-day minute and a past visit while preserving compound unit identity', async ({ page }, info) => {
     const { errors, appointmentRows, relationshipWrites, relationshipReads } = await setup(page, value => value, { appointments: agendaSeed(owner, created) });
-    await navigate(page, 'Agenda');
+    await openPortalView(page, 'Agenda');
     const agenda = consolidated(page);
     await agenda.getByRole('button', { name: '10 de setembro: 0 compromissos', exact: true }).click();
     await agenda.getByRole('button', { name: 'Novo compromisso', exact: true }).click();
@@ -77,7 +77,7 @@ export function registerConsolidatedAgendaTests({ test, expect, setup, owner, cr
       starts_at: '2026-09-09T12:00:00.000Z', ends_at: '2026-09-09T12:01:00.000Z' });
     expect(relationshipWrites.filter(write => write.table === 'commercial_entity_appointments' && write.method === 'POST')).toHaveLength(2);
     await page.reload();
-    await navigate(page, 'Agenda');
+    await openPortalView(page, 'Agenda');
     await agenda.getByRole('combobox', { name: 'Central da agenda', exact: true }).selectOption('2007');
     await agenda.getByRole('button', { name: '9 de setembro: 1 compromisso', exact: true }).click();
     await expect(agenda.getByRole('article')).toHaveCount(1);
@@ -93,7 +93,7 @@ export function registerConsolidatedAgendaTests({ test, expect, setup, owner, cr
 
   test('consolidated agenda: owner/year scoped calendar includes central, cooperatives and PA zero with activity, status and month filters', async ({ page }, info) => {
     const { errors, relationshipReads } = await setup(page, value => value, { appointments: agendaSeed(owner, created) });
-    await navigate(page, 'Agenda');
+    await openPortalView(page, 'Agenda');
     const agenda = consolidated(page);
     await expect(agenda.getByRole('combobox', { name: 'Situação da agenda', exact: true })).toHaveValue('scheduled');
     await expect(agenda.getByRole('combobox', { name: 'Mês da agenda', exact: true })).toHaveValue('2026-09');
@@ -128,7 +128,7 @@ export function registerConsolidatedAgendaTests({ test, expect, setup, owner, cr
     await expect(octoberUnit.getByRole('article').filter({ has: page.getByText('Visita outubro', { exact: true }) })).toBeVisible();
     await expect(octoberUnit.getByRole('heading', { name: '01 de outubro', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Cadastro e metas', exact: true })).toBeVisible();
-    await navigate(page, 'Agenda');
+    await openPortalView(page, 'Agenda');
     await agenda.getByRole('combobox', { name: 'Central da agenda', exact: true }).selectOption('all');
     await agenda.getByRole('combobox', { name: 'Situação da agenda', exact: true }).selectOption('scheduled');
     await agenda.getByRole('combobox', { name: 'Mês da agenda', exact: true }).selectOption('2026-10');
@@ -163,7 +163,7 @@ export function registerConsolidatedAgendaTests({ test, expect, setup, owner, cr
 
   test('consolidated agenda: opening a scheduled event allows editing, completing and deleting with refreshed results', async ({ page }) => {
     const { errors, appointmentRows, relationshipReads } = await setup(page, value => value, { appointments: agendaSeed(owner, created) });
-    await navigate(page, 'Agenda');
+    await openPortalView(page, 'Agenda');
     const agenda = consolidated(page);
     await appointmentCard(page, 'Visita Cooperativa Alfa').getByRole('button', { name: 'Abrir agenda da unidade', exact: true }).click();
     const unit = page.getByRole('region', { name: 'Agenda de Cooperativa Alfa', exact: true });
@@ -207,7 +207,7 @@ export function registerConsolidatedAgendaTests({ test, expect, setup, owner, cr
 
   test('consolidated agenda: the shortcut preserves an unsaved registry draft unless leaving is confirmed', async ({ page }) => {
     const { errors, relationshipReads } = await setup(page, value => value, { appointments: agendaSeed(owner, created) });
-    await navigate(page, 'Cadastro e metas');
+    await openPortalView(page, 'Cadastro e metas');
     const embedded = page.locator('details[aria-label="Agenda das unidades"]');
     await expect(embedded.locator('summary')).toBeVisible();
     await expect(consolidated(page)).toHaveCount(0);
@@ -252,7 +252,7 @@ export function registerConsolidatedAgendaTests({ test, expect, setup, owner, cr
       if (allowRecovery) return route.fallback();
       return route.fulfill({ status: 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ message: 'Agenda indisponível no teste' }) });
     });
-    await navigate(page, 'Agenda');
+    await openPortalView(page, 'Agenda');
     const agenda = consolidated(page);
     await expect(agenda.getByRole('alert')).toBeVisible();
     await expect(agenda.getByRole('article')).toHaveCount(0);

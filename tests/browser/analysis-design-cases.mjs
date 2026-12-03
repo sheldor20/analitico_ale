@@ -1,3 +1,4 @@
+import { analysisMenu, openAnalysis } from './portal-navigation.mjs';
 import { upsertEntity, upsertPlanRow } from '../../lib/registry.mjs';
 import { money, percent } from '../../lib/analytics.mjs';
 import { readFile } from 'node:fs/promises';
@@ -5,8 +6,6 @@ import { spawnSync } from 'node:child_process';
 
 const select = (root, name) => root.getByRole('combobox', { name, exact: true });
 const context = page => page.getByRole('region', { name: 'Contexto da análise', exact: true });
-const tabs = page => page.getByRole('tablist', { name: 'Análises comerciais', exact: true });
-const tab = (page, name) => tabs(page).getByRole('tab', { name, exact: true });
 const matrixMode = page => page.getByRole('radio', { name: 'Mês · trimestre · ano', exact: true });
 const periodMode = page => page.getByRole('radio', { name: 'Resultado do período', exact: true });
 const matrix = page => page.getByRole('region', { name: 'Matriz das unidades', exact: true });
@@ -29,7 +28,7 @@ async function august(page, { cooperative = false, metric = 'VN' } = {}) {
   await select(context(page), 'Período').selectOption('month');
   await select(context(page), 'Mês de referência').selectOption('7');
   if (cooperative) await select(await advancedFilters(page), 'Cooperativa').selectOption('1002:3017');
-  await tab(page, 'Cooperativas').click();
+  await openAnalysis(page, 'Cooperativas');
 }
 
 export function registerAnalysisDesignTests({ test, expect, setup }) {
@@ -117,10 +116,10 @@ export function registerAnalysisDesignTests({ test, expect, setup }) {
     await matrixMode(page).check();
     await expect(rows(matrixTable(page))).toHaveCount(1);
     await expect(row(matrixTable(page), 'Cooperativa Alfa')).toBeVisible();
-    await tab(page, 'Período').click();
+    await openAnalysis(page, 'Período');
     await expect(select(context(page), 'Central')).toHaveValue('1002');
     await expect(select(context(page), 'Mês de referência')).toHaveValue('7');
-    await tab(page, 'Cooperativas').click();
+    await openAnalysis(page, 'Cooperativas');
     await expect(matrixMode(page)).toBeChecked();
     await expect(rows(matrixTable(page))).toHaveCount(1);
     await expect(select(page, 'Ordenar análise')).toHaveValue('production');
@@ -165,7 +164,7 @@ export function registerAnalysisDesignTests({ test, expect, setup }) {
       }
       return dataset;
     }, { compactPortal: true });
-    await tab(page, 'Cooperativas').click();
+    await openAnalysis(page, 'Cooperativas');
     await matrixMode(page).check();
     const table = matrixTable(page);
     await expect(rows(table)).toHaveCount(25);
@@ -268,11 +267,11 @@ export function registerAnalysisDesignTests({ test, expect, setup }) {
     await history.scrollIntoViewIfNeeded();
     const beforeScroll = await page.evaluate(() => scrollY);
     await history.click();
-    await expect(tab(page, 'Período')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Período', level: 1, exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Trilha da análise', exact: true })).toContainText('PA Alfa zero');
     await expect(page.getByRole('region', { name: 'Resultados por período', exact: true })).toContainText('PA Alfa zero');
     await page.getByRole('button', { name: 'Voltar ao recorte anterior', exact: true }).click();
-    await expect(tab(page, 'Cooperativas')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Cooperativas', level: 1, exact: true })).toBeVisible();
     await expect(matrixMode(page)).toBeChecked();
     await expect(select(page, 'Ordenar análise')).toHaveValue('production');
     await expect(select(context(page), 'Central')).toHaveValue('1002');
@@ -300,13 +299,13 @@ export function registerAnalysisDesignTests({ test, expect, setup }) {
     }, { compactPortal: true });
     await select(context(page), 'Período').selectOption('month');
     await select(context(page), 'Mês de referência').selectOption('7');
-    await tab(page, 'Cooperativas').click();
+    await openAnalysis(page, 'Cooperativas');
     await matrixMode(page).check();
     const table = matrixTable(page);
     await expect(rows(table)).toHaveCount(25);
     await page.emulateMedia({ media: 'print' });
     await expect(page.getByRole('navigation', { name: 'Navegação principal', exact: true })).toBeHidden();
-    await expect(tabs(page)).toBeHidden();
+    await expect(analysisMenu(page)).toBeHidden();
     await expect(page.locator('.unit-layout-switch')).toBeHidden();
     await expect(page.locator('.page-heading-actions')).toBeHidden();
     await expect(page.locator('.skip-link')).toBeHidden();
