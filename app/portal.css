@@ -216,3 +216,31 @@
   .management-hero { background: white; color: var(--ink); }
   .management-hero :is(header,p,dt,dd) { color: var(--ink); }
 }
+
+.portal .management-central-filter {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  width: min(100%, 290px);
+  font-weight: 650;
+}
+.portal .management-central-filter select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.management-targets, .management-vn-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.management-targets-heading { margin-top: 16px; font-size: 14px; }
+.management-targets, .management-vn-stats { margin-top: 8px; }
+.management-targets small {
+  display: block;
+  margin-top: 4px;
+  color: #def3ef;
+  font-size: 12px;
+}
+@media print {
+  .portal .management-central-filter { display: none; }
+  .management-targets small { color: var(--ink); }
+}

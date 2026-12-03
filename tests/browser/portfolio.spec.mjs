@@ -224,6 +224,32 @@ test('management home consolidates the monthly base and opens the mobile analysi
   expect(errors).toEqual([]);
 });
 
+test('management goals follow the selected central and restore it from the URL', async ({ page }) => {
+  const { errors } = await setup(page, value => value, { managementHome: true });
+  const central = page.getByRole('combobox', { name: 'Central dos resultados', exact: true });
+  const result = page.getByRole('region', { name: 'Resultado consolidado', exact: true });
+  const target = label => result.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) });
+
+  await expect(central).toHaveValue('all');
+  await expect(target('Meta de Venda Nova')).toContainText(/R\$\s*122\.388,00/);
+  await expect(target('Meta de Arrecadação')).toContainText(/R\$\s*12\.000,00/);
+  await expect(target('Meta de Arrecadação')).toContainText('1 de 2 centrais com meta');
+
+  await central.selectOption('1002');
+  await expect(target('Meta de Venda Nova')).toContainText(/R\$\s*2\.400,00/);
+  await expect(target('Meta de Arrecadação')).toContainText(/R\$\s*12\.000,00/);
+  await expect(page).toHaveURL(/[?&]central=1002(?:&|$)/);
+  await page.reload();
+  await expect(central).toHaveValue('1002');
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  await central.selectOption('2007');
+  await expect(target('Meta de Venda Nova')).toContainText(/R\$\s*119\.988,00/);
+  await expect(target('Meta de Arrecadação')).toContainText('Sem meta cadastrada');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('proposal dashboard filters cooperative balances and saves a cutoff before annual forecasting', async ({ page }) => {
   const { errors } = await setup(page);
   let position = { year: 2026, position_date: null, accumulated_since_january: false, revision: 1, amounts: {
