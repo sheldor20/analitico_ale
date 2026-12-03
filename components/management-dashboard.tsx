@@ -18,6 +18,7 @@ type Props = {
   userId: string;
   historical: boolean;
   openGoals: boolean;
+  central: string;
   onAgenda: () => void;
   onCentral: (central?: string) => void;
   onPa: (row?: Priority) => void;
@@ -29,7 +30,7 @@ const dateLabel = (value: string) => value.split('-').reverse().join('/');
 const shortMonth = (month: string) => month.charAt(0) + month.slice(1).toLowerCase();
 const barWidth = (value: number, scale: number) => `${Math.min(100, Math.max(0, value / scale * 100))}%`;
 
-export default function ManagementDashboard({ dataset, userId, historical, openGoals, onAgenda, onCentral, onPa, onPeriods }: Props) {
+export default function ManagementDashboard({ dataset, userId, historical, openGoals, central, onAgenda, onCentral, onPa, onPeriods }: Props) {
   const today = useCalendarToday();
   const todayLabel = new Intl.DateTimeFormat('pt-BR', {
     weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
@@ -62,9 +63,11 @@ export default function ManagementDashboard({ dataset, userId, historical, openG
     ? selectAgendaEntries(agendaState.entries, { month: today.slice(0, 7), date: today }).visible
     : [];
 
-  const { annual, centrals, cutoff, latestCutoff, monthly, priorities, paCount, goals, goalMonth } = useMemo(() => {
+  const { annual, centrals, cutoff, latestCutoff, monthly, priorities, paCount, goalTargets, goals, goalMonth } = useMemo(() => {
     const rows = analysisRows(dataset);
-    const base = aggregate(rows.filter(row => row.source === 'base' && row.metric === 'VN'), 'central');
+    const scopedRows = central === 'all' ? rows : rows.filter(row => row.central === central);
+    const baseRows = scopedRows.filter(row => row.source === 'base');
+    const base = aggregate(baseRows.filter(row => row.metric === 'VN'), 'central');
     const options = { year: dataset.year, period: 'annual', month: 11 };
     const centrals = base.map(row => analyze(row, options))
       .sort((a, b) => (b.actual ?? -Infinity) - (a.actual ?? -Infinity));
@@ -74,16 +77,25 @@ export default function ManagementDashboard({ dataset, userId, historical, openG
     const monthly = MONTHS.map((label, month) => ({
       label, ...summarize(base.map(row => analyze(row, { ...options, period: 'month', month }))),
     }));
-    const points = aggregate(rows.filter(row => row.source === 'cadence' && row.metric === 'VN' && row.pa != null), 'pa');
+    const points = aggregate(scopedRows.filter(row => row.source === 'cadence' && row.metric === 'VN' && row.pa != null), 'pa');
     const priorities = points.map(row => analyze(row, options))
       .filter(row => row.complete && !row.annualConflict && (row.projectionGap ?? (row.remainingDays === 0 ? row.gap : 0) ?? 0) > 0)
       .sort((a, b) => ((b.projectionGap ?? b.gap) ?? 0) - ((a.projectionGap ?? a.gap) ?? 0) || a.name.localeCompare(b.name, 'pt-BR'));
+    const units = aggregate(baseRows, 'cooperative');
+    const goalTargets = [
+      { label: 'Meta de Venda Nova', portfolio: 'VN' },
+      { label: 'Meta de Arrecadação', portfolio: 'AR' },
+    ].map(({ label, portfolio }) => {
+      const results = units.filter(row => row.metric === portfolio).map(row => analyze(row, options));
+      const registered = results.filter(row => row.target != null);
+      return { label, value: summarize(registered).target, count: registered.length, total: results.length };
+    });
     const goalMonth = defaultGoalAlertMonth(dataset);
     return {
       annual: summarize(centrals), centrals, cutoff: dates[0], latestCutoff: dates.at(-1), monthly,
-      priorities, paCount: points.length, goals: buildPeriodGoalAlerts(dataset, { month: goalMonth }), goalMonth,
+      priorities, paCount: points.length, goalTargets, goals: buildPeriodGoalAlerts(dataset, { month: goalMonth }), goalMonth,
     };
-  }, [dataset]);
+  }, [dataset, central]);
 
   const chartMax = Math.max(1, ...monthly.flatMap(row => [row.actual ?? 0, row.target ?? 0]));
   const chartMin = Math.min(0, ...monthly.flatMap(row => [row.actual ?? 0, row.target ?? 0]));
@@ -101,8 +113,14 @@ export default function ManagementDashboard({ dataset, userId, historical, openG
       <h2 id="management-result">Resultado consolidado</h2>
       <strong className="management-value">{metric(annual.actual)}</strong>
       <p>{position}</p>
-      <dl className="management-stats">
-        <div><dt>Meta anual</dt><dd>{metric(annual.target)}</dd></div>
+      <h3 className="management-targets-heading" id="management-targets">Metas anuais</h3>
+      <dl className="management-stats management-targets" aria-labelledby="management-targets">
+        {goalTargets.map(({ label, value, count, total }) => <div key={label}>
+          <dt>{label}</dt><dd>{value == null ? 'Sem meta cadastrada' : money(value)}</dd>
+          {count > 0 && count < total && <small>{count} de {total} unidades com meta</small>}
+        </div>)}
+      </dl>
+      <dl className="management-stats management-vn-stats">
         <div><dt>Atingimento</dt><dd>{annual.attainment == null ? '—' : percent(annual.attainment)}</dd></div>
         <div><dt>{latest ? shortMonth(latest.label) + ' até o corte' : 'Último mês'}</dt><dd>{metric(latest?.actual ?? null)}</dd></div>
       </dl>
@@ -153,7 +171,7 @@ export default function ManagementDashboard({ dataset, userId, historical, openG
           <div><strong>{row.name}</strong><small>PA {row.pa} · Coop. {row.cooperative}</small></div>
           <span>{money(row.projectionGap ?? row.gap)}</span><ArrowRight size={15} aria-hidden="true"/>
         </button></li>)}</ol> : <p className="management-empty">{paCount ? 'Nenhum déficit identificado nos PAs com dados suficientes.' : 'Importe a cadência para identificar os PAs prioritários.'}</p>}
-      <button className="management-link" type="button" onClick={() => onPa()}>Ver todos os PAs <ArrowRight size={16} aria-hidden="true"/></button>
+      <button className="management-link" type="button" onClick={() => onPa()}>{central === 'all' ? 'Ver todos os PAs' : 'Ver PAs da central'} <ArrowRight size={16} aria-hidden="true"/></button>
     </section>
 
     <section className="management-card management-centrals" aria-labelledby="management-centrals">

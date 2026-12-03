@@ -336,7 +336,7 @@ export default function Dashboard() {
   function restoreNavigation(next:NavigationState){
     if(!dataset||!canLeaveRegistry())return false;
     const entities=dataset.registry?.entities||[];
-    const c=entities.some(e=>e.kind==='central'&&e.central===next.central)?next.central!:'all';
+    const c=next.central&&(entities.some(e=>e.kind==='central'&&e.central===next.central)||dataset.rows.some(row=>row.central===next.central))?next.central:'all';
     const co=entities.some(e=>e.kind==='cooperative'&&`${e.central}:${e.cooperative}`===next.coop&&e.central===c)?next.coop!:'all';
     const point=entities.some(e=>e.kind==='pa'&&`${e.central}:${e.cooperative}:${e.pa}`===next.pa&&`${e.central}:${e.cooperative}`===co)?next.pa!:'all';
     const tab=(next.tab||'overview') as AnalysisTab;
@@ -354,6 +354,7 @@ export default function Dashboard() {
     dataset?.rows.forEach((r) => { if (!names.has(r.central)) names.set(r.central,centralName(r.central)); });
     return [...names.entries()].sort((a,b) => a[1].localeCompare(b[1]));
   }, [dataset]);
+  const managementCentral = centralOptions.some(([id]) => id === central) ? central : 'all';
   const sourceRows = useMemo(
     () =>
       (dataset ? analysisRows(dataset) : []).filter(
@@ -1219,6 +1220,18 @@ export default function Dashboard() {
               <h1 ref={headingRef} tabIndex={-1}>{pageTitle}</h1>
               {!dataset && usesProductionWorkspace && <p>Importe a produção ou cadastre as unidades.</p>}
             </div>
+            {dataset && managementView && (
+              <label className="management-central-filter">
+                Central dos resultados
+                <select value={managementCentral} disabled={!!busy} onChange={event => {
+                  setCentral(event.target.value);
+                  setCoop("all"); setPa("all"); setGroup("all"); setPriorityFocus(null);
+                }}>
+                  <option value="all">Todas as centrais</option>
+                  {centralOptions.map(([id, name]) => <option key={id} value={id}>{id} · {name}</option>)}
+                </select>
+              </label>
+            )}
             {dataset && ["overview", "cadence", "actions"].includes(view) && (
               <div className="page-heading-actions">
                 {currentCount > 0 && (
@@ -1287,8 +1300,9 @@ export default function Dashboard() {
           ) : managementView && dataset && user ? (
             <ManagementDashboard key={`${user.id}:${dataset.year}:${historical}:${view}`}
               dataset={dataset} userId={user.id} historical={historical} openGoals={view === 'alerts'}
-              onAgenda={() => navigate('agenda')} onCentral={id => openManagementAnalysis('overview', undefined, id)}
-              onPa={row => openManagementAnalysis('pas', row)} onPeriods={() => openManagementAnalysis('periods')} />
+              central={managementCentral}
+              onAgenda={() => navigate('agenda')} onCentral={id => openManagementAnalysis('overview', undefined, id ?? managementCentral)}
+              onPa={row => openManagementAnalysis('pas', row, managementCentral)} onPeriods={() => openManagementAnalysis('periods', undefined, managementCentral)} />
           ) : view === "agenda" && dataset && user ? (
             historical ? <section className="panel empty"><p>A agenda pertence ao cadastro atual.</p><button className="button secondary" disabled={!!busy} onClick={() => openWorkspace(dataset.year)}>Retomar cadastro atual</button></section> : <ConsolidatedAgenda key={`${user.id}:${dataset.year}`} entities={dataset.registry?.entities ?? []} year={dataset.year} userId={user.id} refreshKey={0} onOpenEntity={openAgendaEntity} onDirtyChange={setRegistryDirty} onSavingChange={setRegistrySaving} disabled={!!busy} />
           ) : view === "registry" && dataset ? (
