@@ -131,6 +131,10 @@ export default function Dashboard() {
   const [menuCollapsed,setMenuCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuButton = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (mobileMenuOpen) sidebar.current?.querySelector<HTMLButtonElement>('nav button:not(:disabled)')?.focus();
+  }, [mobileMenuOpen]);
   const [view, setView] = useState<View>("dashboard"),
     [source, setSource] = useState<"base" | "cadence">("base");
   const [analysisTab,setAnalysisTab] = useState<AnalysisTab>('overview');
@@ -506,6 +510,7 @@ export default function Dashboard() {
     if (enteringAnalysis && !navigate('overview')) return false;
     setMobileMenuOpen(false);
     changeAnalysisTab(tab, !enteringAnalysis);
+    if (managementView && ['periods', 'comparison', 'simulation'].includes(tab)) setSource('cadence');
     requestAnimationFrame(() => {
       headingRef.current?.focus({ preventScroll: true });
       if (enteringAnalysis) window.scrollTo({ top: 0, behavior: 'instant' });
@@ -1132,7 +1137,7 @@ export default function Dashboard() {
   return (
     <div className={`app-shell portal${menuCollapsed ? ' menu-collapsed' : ''}${mobileMenuOpen ? ' mobile-menu-open' : ''}`}>
       <a className="skip-link" href="#conteudo">Ir para o conteúdo</a>
-      <aside className="sidebar" id="portal-sidebar" onKeyDown={event => {
+      <aside ref={sidebar} className="sidebar" id="portal-sidebar" onKeyDown={event => {
         if (event.key === 'Escape' && mobileMenuOpen) {
           setMobileMenuOpen(false);
           mobileMenuButton.current?.focus();
@@ -1159,7 +1164,7 @@ export default function Dashboard() {
           </div>
         </div>
       </aside>
-      {mobileMenuOpen && <button type="button" className="mobile-menu-scrim" aria-label="Fechar menu" tabIndex={-1} onClick={() => setMobileMenuOpen(false)}/>}
+      {mobileMenuOpen && <button type="button" className="mobile-menu-scrim" aria-label="Fechar menu" tabIndex={-1} onClick={() => { setMobileMenuOpen(false); mobileMenuButton.current?.focus(); }}/>}
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
@@ -1173,7 +1178,9 @@ export default function Dashboard() {
           <div className="top-actions"><details className="account-menu"><summary aria-label="Conta ativa" title={user?.email}>{user?.email?.slice(0,2).toUpperCase()||"Conta"}</summary><div><strong>{user?.email}</strong><span>Cadastro {dataset?.year??config.year}</span><small>As atualizações ficam vinculadas a esta conta.</small></div></details>
             {dataset && usesProductionWorkspace && (
               <button
-                className="button quiet"
+                className="button quiet top-save"
+                aria-label={datasetId ? "Salvo" : "Salvar análise"}
+                title={datasetId ? "Salvo" : "Salvar análise"}
                 disabled={!!busy || !!datasetId}
                 onClick={saveDataset}
               >
@@ -1195,12 +1202,14 @@ export default function Dashboard() {
               <span>Sair</span>
             </button>
 {usesProductionWorkspace && <button
-              className="button primary"
+              className="button primary top-import"
+              aria-label="Importar base"
+              title="Importar base"
               disabled={!!busy || registrySaving}
               onClick={() => setShowImport(true)}
             >
               <Upload size={17} />
-              Importar base
+              <span>Importar base</span>
             </button>}
           </div>
         </header>

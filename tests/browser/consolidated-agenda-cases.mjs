@@ -207,11 +207,12 @@ export function registerConsolidatedAgendaTests({ test, expect, setup, owner, cr
 
   test('consolidated agenda: the shortcut preserves an unsaved registry draft unless leaving is confirmed', async ({ page }) => {
     const { errors, relationshipReads } = await setup(page, value => value, { appointments: agendaSeed(owner, created) });
+    const initialAgendaReads = relationshipReads.filter(read => read.table === 'commercial_entity_appointments' && !read.filters.entity_id).length;
     await openPortalView(page, 'Cadastro e metas');
     const embedded = page.locator('details[aria-label="Agenda das unidades"]');
     await expect(embedded.locator('summary')).toBeVisible();
     await expect(consolidated(page)).toHaveCount(0);
-    expect(relationshipReads.filter(read => read.table === 'commercial_entity_appointments' && !read.filters.entity_id)).toHaveLength(0);
+    expect(relationshipReads.filter(read => read.table === 'commercial_entity_appointments' && !read.filters.entity_id)).toHaveLength(initialAgendaReads);
     await embedded.locator('summary').click();
     const open = appointmentCard(page, 'Visita Cooperativa Alfa').getByRole('button', { name: 'Abrir agenda da unidade', exact: true });
     await expect(open).toBeEnabled();

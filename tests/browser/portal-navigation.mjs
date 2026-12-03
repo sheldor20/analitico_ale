@@ -3,6 +3,7 @@ export const analysisItem = (page, name) => analysisMenu(page).getByRole('button
 export const portalMenu = page => page.getByRole('navigation', { name: 'Navegação principal', exact: true });
 
 export async function revealPortalMenu(page) {
+  await page.locator('.portal .topbar').waitFor();
   const mobile = page.getByRole('button', { name: 'Abrir menu', exact: true });
   if (await mobile.isVisible()) await mobile.click();
 }

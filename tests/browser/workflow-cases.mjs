@@ -96,7 +96,7 @@ export function registerWorkflowTests({ test, expect, setup }) {
     await expect(list(page)).toContainText('PA Alfa zero');
     await expect(list(page)).not.toContainText('PA Nordeste zero');
     await page.getByRole('button', { name: 'Voltar ao recorte anterior', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Análises', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Cooperativas', exact: true })).toBeVisible();
     await expect(select(page, 'Central')).toHaveValue('1002');
     await expect(select(page, 'Filtrar situação')).toHaveValue('attention');
     await expect(page.getByLabel('Buscar cooperativa ou PA')).toHaveValue('Alfa');
