@@ -123,7 +123,7 @@ export function registerCnvTests({ test, expect, setup, owner, created }) {
   const confirmReviewed = dialog => dialog.getByRole('checkbox', { name: /^Conferi o período, os produtos e os critérios/ });
   async function enterCnv(page) {
     await openPortalView(page, 'Ações CNV');
-    await expect(panel(page).getByRole('button', { name: 'Importar regulamento PDF', exact: true })).toBeEnabled();
+    await expect(panel(page).getByRole('button', { name: 'Importar regulamento', exact: true })).toBeEnabled();
   }
   async function fillDraft(dialog, title = 'Ação CNV sintética revisada') {
     await dialog.getByLabel('Nome da ação CNV', { exact: true }).fill(title);
