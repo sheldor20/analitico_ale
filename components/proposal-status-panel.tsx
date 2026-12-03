@@ -182,7 +182,7 @@ export default function ProposalStatusPanel({ owner, year, years, entities, disa
 
     {loadState === 'ready' && model && position && <>
       <section className={styles.layout} aria-label="Posição informada">
-        <header className={styles.position}><h2>Posição informada</h2><p>{position.positionDate ? `Data-base ${dateLabel(position.positionDate)}` : 'Data-base não informada'}</p></header>
+        <header className={styles.position}><h2>Posição da base</h2><p>{position.positionDate ? `Data-base ${dateLabel(position.positionDate)}` : 'Sem data de corte'}</p></header>
         <div className={styles.cards}>{FORECAST_STATUSES.map(status => {
           const Icon = icons[status];
           const projected = model.projected[status];
@@ -192,7 +192,7 @@ export default function ProposalStatusPanel({ owner, year, years, entities, disa
       </section>
 
       <section className={`panel ${styles.scenario}`} aria-label="Projeção de fechamento">
-        <div><h2>Projeção de fechamento</h2>
+        <div><h2>Fechamento projetado</h2>
           <p className="muted">{position.accumulatedSinceJanuary
             ? 'Canceladas e recusadas seguem o ritmo diário do acumulado desde janeiro.'
             : 'Informe a data-base e confirme o acumulado desde janeiro em Atualizar base para projetar canceladas e recusadas.'}</p></div>

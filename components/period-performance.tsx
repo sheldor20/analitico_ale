@@ -147,7 +147,7 @@ export default function PeriodPerformance({ dataset, filters, unitIds, expandReq
   const visible = standalone || expanded;
   return <section id={sectionId} tabIndex={-1} aria-label="Resultados por período" className={styles.section} data-standalone={standalone}>
     <header className={styles.heading}>
-      <div><h2>Resultados por período</h2><p>{model?.metric === 'AR' ? 'Arrecadação' : 'Venda Nova'} · {dataset.year}{model && <span className={styles.scopeCount}>{model.countLabel}</span>}</p></div>
+      <div><h2>Evolução da produção</h2><p>{model?.metric === 'AR' ? 'Arrecadação' : 'Venda Nova'} · {dataset.year}{model && <span className={styles.scopeCount}>{model.countLabel}</span>}</p></div>
       <div className={styles.controls}>
         {visible && Boolean(model?.count) && <label className={styles.order}>Ordenar períodos<select aria-label="Ordenar períodos" value={order} onChange={event => setOrder(event.target.value as PerformanceOrder)}>{Object.entries(PERIOD_ORDER_OPTIONS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>}
         {Boolean(model?.count) && <button type="button" className={`button secondary ${styles.shareButton}`} onClick={() => setSharing({ context: shareContext, period: standalone ? granularity : 'all' })}><Share2 size={16} aria-hidden="true" />Compartilhar cenário</button>}

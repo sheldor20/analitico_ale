@@ -1,14 +1,12 @@
 /* Login owns its viewport; global dashboard main padding must not apply here. */
 .page { width:100%; max-width:none; margin:0; padding:0; min-height:100svh; display:grid; grid-template-columns:minmax(0,1fr) minmax(360px,1fr); background:var(--surface); color:var(--ink); }
-.intro { min-width:0; padding:clamp(28px,5vw,72px); display:flex; flex-direction:column; justify-content:space-between; gap:32px; background:var(--sicoob-dark); color:var(--on-dark); position:relative; isolation:isolate; }
-.intro::after { content:''; position:absolute; inset:18% 10%; border:1px solid var(--green); border-radius:50%; transform:rotate(-25deg); z-index:-1; opacity:.4; pointer-events:none; }
+.intro { min-width:0; padding:clamp(28px,5vw,72px); display:flex; flex-direction:column; justify-content:space-between; gap:32px; background:radial-gradient(ellipse at top right,#167c75, var(--sicoob-dark) 70%); color:var(--on-dark); position:relative; isolation:isolate; }
+.intro::after { content:''; position:absolute; inset:18% 10%; border:1px solid var(--green); border-radius:22%; transform:rotate(-30deg); z-index:-1; opacity:.4; pointer-events:none; }
 .logo { width:160px; height:auto; object-fit:contain; object-position:left; }
-.eyebrow { margin:0 0 14px; font-size:12px; font-weight:700; letter-spacing:.13em; }
 .intro h1 { margin:0; max-width:540px; font-size:clamp(34px,4.4vw,64px); line-height:1.08; letter-spacing:-.04em; font-weight:600; }
 .summary { max-width:390px; font-size:18px; line-height:1.5; color:var(--on-dark-muted); margin:22px 0 0; }
-.foot { margin:0; color:var(--on-dark-muted); font-size:12px; letter-spacing:.06em; }
-.panel { min-width:0; padding:32px clamp(24px,4vw,64px); display:flex; align-items:center; justify-content:center; }
-.card { width:100%; max-width:400px; }
+.panel { min-width:0; padding:32px clamp(24px,4vw,64px); background:var(--bg); display:flex; align-items:center; justify-content:center; }
+.card { width:100%; max-width:440px; padding:clamp(20px,3vw,36px); border:1px solid var(--line); border-radius:22px; background:var(--surface); }
 .icon { display:grid; place-items:center; width:44px; height:44px; border-radius:12px; background:var(--green-light); color:var(--green); margin-bottom:20px; }
 .card h2 { margin:0 0 10px; font-size:clamp(28px,3vw,36px); line-height:1.15; letter-spacing:-.035em; }
 .hint { margin:0; color:var(--muted); font-size:15px; line-height:1.5; }
@@ -22,7 +20,6 @@
 .submit { margin-top:16px; display:flex; align-items:center; justify-content:center; gap:12px; min-height:50px; width:100%; border:0; border-radius:var(--radius-sm); background:var(--sicoob-turquoise); color:var(--sicoob-dark); font:inherit; font-weight:750; }
 .submit:hover:not(:disabled) { filter:brightness(.97); }
 .submit:disabled { cursor:not-allowed; opacity:.6; }
-.private { margin:20px 0 0; color:var(--muted); font-size:12px; line-height:1.5; }
 .error { margin:8px 0 0; font-size:14px; line-height:1.4; padding:10px 12px; border-radius:var(--radius-sm); color:var(--danger); background:var(--danger-soft); }
 @media(max-width:760px) {
  .page { display:flex; flex-direction:column; }

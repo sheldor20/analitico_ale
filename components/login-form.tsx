@@ -29,19 +29,18 @@ export default function LoginForm({ configured }: { configured: boolean }) {
   return <main className={styles.page}>
     <section className={styles.intro} aria-label="Gestão Comercial Sicoob">
       <img className={styles.logo} src="/brand/sicoob-logo-light.svg" alt="Sicoob" width="174" height="50" />
-      <div><p className={styles.eyebrow}>GESTÃO COMERCIAL</p><h1>Sua carteira.<br /> Mais resultados.</h1><p className={styles.summary}>Metas e resultados da sua rede.</p></div>
-      <p className={styles.foot}>CENTRAIS · COOPERATIVAS · PAs</p>
+      <div><h1>Gestão comercial</h1><p className={styles.summary}>Resultados, metas e agenda da sua rede Sicoob.</p></div>
     </section>
     <section className={styles.panel} aria-labelledby="login-title">
       <div className={styles.card}><div className={styles.icon}><LockKeyhole size={25} aria-hidden="true" /></div>
-        <p className={styles.eyebrow}>ACESSO À CARTEIRA</p><h2 id="login-title">Entre na sua conta</h2>
-        <p className={styles.hint}>Use o e-mail e a senha cadastrados pelo administrador.</p>
+        <h2 id="login-title">Entre na sua conta</h2>
+        <p className={styles.hint}>Use seu e-mail e sua senha.</p>
         <form onSubmit={submit} aria-label="Entrar na conta" className={styles.form}>
           <label htmlFor="login-email">E-mail</label><input id="login-email" name="email" type="email" autoComplete="username" required maxLength={254} autoCapitalize="none" spellCheck={false} disabled={busy || !configured} placeholder="seu.email@exemplo.com" />
           <label htmlFor="login-password">Senha</label><div className={styles.password}><input id="login-password" name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required maxLength={256} disabled={busy || !configured} /><button type="button" className={styles.reveal} aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={20} /> : <Eye size={20} />}</button></div>
           {(!configured || error) && <p role="alert" className={styles.error}>{!configured ? 'Acesso temporariamente indisponível. Procure o administrador.' : error}</p>}
           <button className={styles.submit} type="submit" disabled={busy || !configured}>{busy ? <><LoaderCircle size={19} /> Entrando…</> : <>Entrar <ArrowRight size={19} /></>}</button>
-        </form><p className={styles.private}>Acesso exclusivo para contas autorizadas.</p>
+        </form>
       </div>
     </section>
   </main>;

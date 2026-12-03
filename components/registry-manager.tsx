@@ -229,7 +229,7 @@ export default function RegistryManager({ dataset, userId, onChange, busy = fals
       {calendarExpanded && <ConsolidatedAgenda key={`consolidated:${dataset.year}:${userId}`} entities={entities} year={dataset.year} userId={userId} refreshKey={agendaRevision} onOpenEntity={openEntityAgenda} disabled={locked} creationDisabled={relationshipDirty || entityForm !== null} onDirtyChange={setConsolidatedDirty} onSavingChange={setConsolidatedSaving} onAppointmentsChange={refreshFromConsolidated} />}
     </details>
     <div className="panel-heading">
-      <div><h2>Fichas, agenda e metas · {dataset.year}</h2><p>{centrals.length} centrais · {cooperatives.length} cooperativas · {entities.filter((entity) => entity.kind === "pa").length} PAs.</p></div>
+      <div><h2>Rede cadastrada</h2><p>{centrals.length} centrais · {cooperatives.length} cooperativas · {entities.filter((entity) => entity.kind === "pa").length} PAs.</p></div>
       <div className="registry-actions"><button type="button" className="button secondary" disabled={locked || !workspaceRevision} onClick={() => { if (!leaveRelationshipForm()) return; setEntityForm(null); setActiveTab('contacts'); setContactRevision(value => value + 1); setCalendarExpanded(false); setShowContactImport(true); }}>Importar contatos</button><button type="button" className="button primary" onClick={startCreate} disabled={locked}><Plus size={18} /> Nova unidade</button></div>
     </div>
     {!workspaceRevision && <p className="helper">Salve a base do ano antes de importar contatos.</p>}
@@ -243,7 +243,7 @@ export default function RegistryManager({ dataset, userId, onChange, busy = fals
     </div>
     <div className="registry-layout">
       <div className="panel">
-        <div className="panel-heading"><h3>Unidades cadastradas</h3><span className="helper">{visible.length} resultados</span></div>
+        <div className="panel-heading"><h3>Unidades cadastradas</h3><span className="helper">{visible.length} unidades</span></div>
         <div className="registry-list" aria-label="Todas as unidades do filtro">
           {visible.map((entity) => <button key={entity.id} type="button" className={`registry-unit ${entity.id === selectedId && !entityForm ? "active" : ""}`} aria-pressed={entity.id === selectedId && !entityForm} disabled={locked} onClick={() => selectEntity(entity)}>
             <span className="section-label">{kindLabel[entity.kind]} {entity.kind === "central" ? entity.central : entity.kind === "cooperative" ? entity.cooperative : entity.pa}{entity.group ? ` · ${entity.group}` : ""}</span>

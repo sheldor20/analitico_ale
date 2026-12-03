@@ -29,6 +29,7 @@ import {
   LogOut,
   Mail,
   MessageSquareText,
+  Menu,
   Search,
   Target,
   TrendingUp,
@@ -54,7 +55,7 @@ import RegistryManager from "@/components/registry-manager";
 import ConsolidatedAgenda from "@/components/consolidated-agenda";
 import { zonedDateTimeInput } from "@/lib/relationship.mjs";
 import type { EntityAppointment } from "@/lib/relationship-store";
-import GoalAlerts from "@/components/goal-alerts";
+import ManagementDashboard from "@/components/management-dashboard";
 import PortfolioCommunication from "@/components/portfolio-communication";
 import PaScenarioShare from "@/components/pa-scenario-share";
 import CommunicationStart, { type CommunicationChoice } from './communication-start';
@@ -75,7 +76,7 @@ import PeriodPerformance from './period-performance';
 import { attainmentBand } from '@/lib/attainment.mjs';
 import AttainmentLegend from './ui/attainment-legend';
 import PanelToggle from './ui/panel-toggle';
-import { AnalysisTabs, AnalysisBreadcrumb, OverviewUnits, AnalysisSimulation, UnitLayoutSwitch, type UnitLayout, type AnalysisTab } from './analysis-workspace';
+import { ANALYSIS_TABS, AnalysisBreadcrumb, OverviewUnits, AnalysisSimulation, UnitLayoutSwitch, type UnitLayout, type AnalysisTab } from './analysis-workspace';
 import { analysisEffort, relatedScenarioIds } from '@/lib/analysis-workspace.mjs';
 import AnalysisReportShare from './analysis-report-share';
 import UnitScenarioMatrix from './unit-scenario-matrix';
@@ -128,7 +129,9 @@ export default function Dashboard() {
   const [dataset, setDataset] = useState<Dataset | null>(null),
     [datasetId, setDatasetId] = useState<string | null>(null);
   const [menuCollapsed,setMenuCollapsed] = useState(false);
-  const [view, setView] = useState<View>("overview"),
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuButton = useRef<HTMLButtonElement>(null);
+  const [view, setView] = useState<View>("dashboard"),
     [source, setSource] = useState<"base" | "cadence">("base");
   const [analysisTab,setAnalysisTab] = useState<AnalysisTab>('overview');
   const [unitLayout,setUnitLayout] = useState<UnitLayout>('period');
@@ -224,6 +227,10 @@ export default function Dashboard() {
   const [communicationInitialKey, setCommunicationInitialKey] = useState("");
   const actionsUnavailable=!historical&&actionsLoadedScope!==`${user?.id}:${dataset?.year}`;
   const [sharing, setSharing] = useState<{ related?:boolean; kind: "central" | "pa" | "cooperative"; central?: string; coop?: string; metric?: "VN" | "AR"; unitIdsByMetric?: Partial<Record<"VN" | "AR", string[]>>; format?: "email" | "image" | "summary"; showProjection?: boolean } | null>(null);
+  const managementView = view === 'dashboard' || view === 'alerts';
+  const pageTitle = managementView ? VIEW_TITLES.dashboard : view === 'overview'
+    ? analysisTab === 'overview' ? 'Centrais' : ANALYSIS_TABS.find(tab => tab.id === analysisTab)?.label
+    : VIEW_TITLES[view];
   const uplift = view === "overview" && analysisTab === "simulation" ? simulationUplift : 0;
   const effectiveSource = view === "cadence" || view === "overview" && analysisTab === "pas" ? "cadence" : view === "overview" && ["overview", "units"].includes(analysisTab) ? "base" : source;
   const selectedMetric = effectiveSource === "cadence" || view === "actions" && metric === "both" ? "VN" : metric;
@@ -329,7 +336,7 @@ export default function Dashboard() {
     const co=entities.some(e=>e.kind==='cooperative'&&`${e.central}:${e.cooperative}`===next.coop&&e.central===c)?next.coop!:'all';
     const point=entities.some(e=>e.kind==='pa'&&`${e.central}:${e.cooperative}:${e.pa}`===next.pa&&`${e.central}:${e.cooperative}`===co)?next.pa!:'all';
     const tab=(next.tab||'overview') as AnalysisTab;
-    setView((next.area||'overview') as View);setAnalysisTab(tab);setVisitedTabs(items=>[...new Set([...items,tab])]);
+    setView((next.area||(next.tab?'overview':'dashboard')) as View);setAnalysisTab(tab);setVisitedTabs(items=>[...new Set([...items,tab])]);
     setCentral(c);setCoop(co);setPa(point);setGroup(tab==='pas'||next.source==='cadence'?next.group||'all':'all');
     setSource(tab==='pas'?'cadence':tab==='overview'||tab==='units'?'base':next.source==='cadence'?'cadence':'base');
     setMetric(next.metric||'VN');setLevel(tab==='overview'?'central':tab==='units'?'cooperative':next.level||'cooperative');
@@ -484,18 +491,37 @@ export default function Dashboard() {
     if ((next==='cadence'?'overview':next) === view) { headingRef.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'instant' }); }
     if ((next === "registry" || next === "agenda") && !dataset) setDataset(createEmptyDataset(config.year));
     setView(next==='cadence'?'overview':next);
+    setMobileMenuOpen(false);
     if(next==='cadence'){setAnalysisTab('pas');setVisitedTabs(items=>[...new Set([...items,'pas' as AnalysisTab])]);}
-    if(next==='overview'&&analysisTab==='pas'){setAnalysisTab('overview');setSource('base');setLevel('central');setGroup('all');setPa('all');setSearch('');setStatusFilter('all');}
     setExpandedPaKey("");
     if (next === "cadence") {
       setSource("cadence");
       setMetric("VN");
       setGroup("all"); setSearch(""); setStatusFilter("all"); setPa("all");
     }
-    if (next === "overview") {
-      if(view === "cadence"){setSource("base");setPa("all");setGroup("all");setSearch("");setStatusFilter("all");setLevel(analysisTab==='overview'?'central':'cooperative');}
-    }
     return true;
+  }
+  function openAnalysisFromMenu(tab: AnalysisTab) {
+    if (!navigate('overview')) return false;
+    changeAnalysisTab(tab, false);
+    requestAnimationFrame(() => {
+      headingRef.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    return true;
+  }
+  function openManagementAnalysis(tab: AnalysisTab, row?: Analysis, centralId?: string) {
+    if (!openAnalysisFromMenu(tab)) return;
+    resetFilters();
+    setMetric('VN'); setPeriod('annual');
+    setSource(tab === 'pas' ? 'cadence' : 'base');
+    setLevel(tab === 'overview' ? 'central' : tab === 'pas' ? 'pa' : 'cooperative');
+    if (centralId) setCentral(centralId);
+    if (row) {
+      setCentral(row.central);
+      setCoop(`${row.central}:${row.cooperative}`);
+      setPa(`${row.central}:${row.cooperative}:${row.pa}`);
+    }
   }
   function openAgendaEntity(entity: RegistryEntity, appointment: EntityAppointment) {
     if (!dataset || !user || historical || !navigate("registry")) return;
@@ -567,7 +593,7 @@ export default function Dashboard() {
   }
   function returnToRoot() {
     if(drillHistory.length){const first=drillHistory[0];setDrillHistory([first]);requestAnimationFrame(()=>restoreSnapshot(first));return;}
-    setCentral('all');setCoop('all');setPa('all');changeAnalysisTab('overview');
+    navigate('dashboard');
   }
   function restoreSnapshot(previous:FilterSnapshot,history:FilterSnapshot[]=[]){
     setView(previous.view);setAnalysisTab(previous.tab);setUnitLayout(previous.unitLayout);setSource(previous.source);setMetric(previous.metric);setCentral(previous.central);setCoop(previous.coop);setPa(previous.pa);setGroup(previous.group);setLevel(previous.level);setSearch(previous.search);setStatusFilter(previous.status);setSortBy(previous.sortBy);setMonth(previous.month);setPeriod(previous.period);setUplift(previous.uplift);setExpandedPaKey(previous.expandedPaKey);setPriorityFocus(previous.priorityFocus);setRowSelection(previous.selection);setExpandedCoops(previous.expandedCoops);setDrillHistory(history);requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:previous.scrollY,behavior:'instant'})));
@@ -1102,31 +1128,43 @@ export default function Dashboard() {
   );
   if (leaving) return <main className="auth-check" role="status">Encerrando sessão…</main>;
   return (
-    <div className={`app-shell portal${menuCollapsed ? ' menu-collapsed' : ''}`}>
+    <div className={`app-shell portal${menuCollapsed ? ' menu-collapsed' : ''}${mobileMenuOpen ? ' mobile-menu-open' : ''}`}>
       <a className="skip-link" href="#conteudo">Ir para o conteúdo</a>
-      <aside className="sidebar">
+      <aside className="sidebar" id="portal-sidebar" onKeyDown={event => {
+        if (event.key === 'Escape' && mobileMenuOpen) {
+          setMobileMenuOpen(false);
+          mobileMenuButton.current?.focus();
+        }
+      }}>
         <a className="brand" href="/" aria-label="Sicoob Gestão Comercial — início">
-          <img className="brand-logo" src="/brand/sicoob-logo-light.svg" alt="Sicoob" width="152" height="36" />
+          <img className="brand-logo" src="/brand/sicoob-logo.svg" alt="Sicoob" width="152" height="36" />
+          <img className="brand-mark" src="/brand/sicoob-icon.svg" alt="" width="34" height="34" />
           <span className="brand-caption">GESTÃO COMERCIAL</span>
         </a>
         <button type="button" className="sidebar-toggle" aria-label={menuCollapsed ? "Expandir menu" : "Recolher menu"} aria-expanded={!menuCollapsed} onClick={()=>setMenuCollapsed(value=>!value)}>{menuCollapsed ? <ChevronRight size={18}/> : <ChevronLeft size={18}/>}</button>
-        <PortalNavigation collapsed={menuCollapsed} view={view==='overview'&&analysisTab==='pas'?'cadence':view} disabled={!user || !!busy || registrySaving} issueCount={actionableIssueCount(dataset?.issues ?? [])} onNavigate={navigate} />
+        <PortalNavigation collapsed={menuCollapsed && !mobileMenuOpen} view={view} analysisTab={analysisTab}
+          disabled={!user || !!busy || registrySaving} issueCount={actionableIssueCount(dataset?.issues ?? [])}
+          onNavigate={navigate} onAnalysis={openAnalysisFromMenu} onExpand={() => setMenuCollapsed(false)} />
         <div className="sidebar-foot">
-          <button type="button" className="sidebar-collapse" aria-label={menuCollapsed ? "Expandir menu lateral" : "Recolher menu lateral"} onClick={()=>setMenuCollapsed(value=>!value)}>{menuCollapsed ? <ChevronRight size={17}/> : <><ChevronLeft size={17}/><span>Recolher menu</span></>}</button>
           <div className="session-state">
             <span className="avatar">
               {user?.email?.slice(0, 2).toUpperCase() ?? "AC"}
             </span>
             <span>
-              Conta conectada
+              Conta Sicoob
               <small>{user?.email ?? "Acesso restrito"}</small>
             </span>
           </div>
         </div>
       </aside>
+      {mobileMenuOpen && <button type="button" className="mobile-menu-scrim" aria-label="Fechar menu" tabIndex={-1} onClick={() => setMobileMenuOpen(false)}/>}
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
+            <button ref={mobileMenuButton} type="button" className="mobile-menu-button" aria-expanded={mobileMenuOpen} aria-controls="portal-sidebar"
+              aria-label={mobileMenuOpen ? 'Fechar menu' : 'Abrir menu'} onClick={() => setMobileMenuOpen(open => !open)}>
+              {mobileMenuOpen ? <X size={21} aria-hidden="true"/> : <Menu size={21} aria-hidden="true"/>}
+            </button>
             <img className="mobile-brand" src="/brand/sicoob-logo.svg" alt="Sicoob" width="108" height="25" />
             Gestão comercial
           </div>
@@ -1167,8 +1205,8 @@ export default function Dashboard() {
         <main id="conteudo" className={`workspace-content view-${view} analysis-${analysisTab}`} tabIndex={-1}>
           <div className="page-heading">
             <div>
-              <h1 ref={headingRef} tabIndex={-1}>{VIEW_TITLES[view]}</h1>
-              {!dataset && usesProductionWorkspace && <p>Escolha uma base para começar.</p>}
+              <h1 ref={headingRef} tabIndex={-1}>{pageTitle}</h1>
+              {!dataset && usesProductionWorkspace && <p>Importe a produção ou cadastre as unidades.</p>}
             </div>
             {dataset && ["overview", "cadence", "actions"].includes(view) && (
               <div className="page-heading-actions">
@@ -1235,8 +1273,11 @@ export default function Dashboard() {
               entities={dataset?.registry?.entities ?? []} disabled={!!busy} onYearChange={openWorkspace} onDirtyChange={setRegistryDirty} onSavingChange={setRegistrySaving} /> : <p role="status">Carregando sua conta…</p>
           ) : view === "cnv" ? (
             user ? <CnvActions key={user.id} ownerId={user.id} onDirtyChange={setRegistryDirty} onSavingChange={setRegistrySaving} /> : <p role="status">Carregando sua conta…</p>
-          ) : view === "alerts" && dataset && user ? (
-            <GoalAlerts key={`${user.id}:${dataset.year}:${historical}`} dataset={dataset} userId={user.id} />
+          ) : managementView && dataset && user ? (
+            <ManagementDashboard key={`${user.id}:${dataset.year}:${historical}:${view}`}
+              dataset={dataset} userId={user.id} historical={historical} openGoals={view === 'alerts'}
+              onAgenda={() => navigate('agenda')} onCentral={id => openManagementAnalysis('overview', undefined, id)}
+              onPa={row => openManagementAnalysis('pas', row)} onPeriods={() => openManagementAnalysis('periods')} />
           ) : view === "agenda" && dataset && user ? (
             historical ? <section className="panel empty"><p>A agenda pertence ao cadastro atual.</p><button className="button secondary" disabled={!!busy} onClick={() => openWorkspace(dataset.year)}>Retomar cadastro atual</button></section> : <ConsolidatedAgenda key={`${user.id}:${dataset.year}`} entities={dataset.registry?.entities ?? []} year={dataset.year} userId={user.id} refreshKey={0} onOpenEntity={openAgendaEntity} onDirtyChange={setRegistryDirty} onSavingChange={setRegistrySaving} disabled={!!busy} />
           ) : view === "registry" && dataset ? (
@@ -1286,12 +1327,13 @@ export default function Dashboard() {
             </div>
           ) : (
             <>
-              {view==='overview'&&<><AnalysisBreadcrumb items={[
-                {label:'Análises',onClick:returnToRoot},
+              {view==='overview'&&(central!=='all'||drillHistory.length>0)&&<AnalysisBreadcrumb items={[
+                {label:'Início do recorte',onClick:returnToRoot},
                 ...(central!=='all'?[{label:centralOptions.find(([id])=>id===central)?.[1]??`Central ${central}`,onClick:()=>returnToAncestor('central')}]:[]),
                 ...(coop!=='all'?[{label:cooperatives.find(([id])=>id===coop)?.[1]??`Cooperativa ${coop.split(':')[1]}`,onClick:()=>returnToAncestor('cooperative')}]:[]),
                 ...(pa!=='all'?[{label:paOptions.find(([id])=>id===pa)?.[1]??`PA ${pa.split(':').at(-1)}`}]:[]),
-              ]}/><AnalysisTabs active={analysisTab} onChange={changeAnalysisTab}/></>}
+              ]}/>}
+              {view==='overview'&&<span id="analysis-tab-overview" className="sr-only">Centrais</span>}
               <FilterPanel refinements={view!=='audit'} compact={view==='actions'||view==='overview'&&['overview','units','pas','periods','comparison','simulation'].includes(analysisTab)} primary={view!=='audit'?<>
                 {dataset&&<label>Ano<select aria-label="Ano do cadastro" value={dataset.year} disabled={!!busy||registrySaving} onChange={event=>openWorkspace(Number(event.target.value))}>{[...new Set([dataset.year,...workspaces.map(item=>item.year),...sessionYears.current.keys()])].sort((a,b)=>b-a).map(year=><option key={year} value={year}>{year}</option>)}</select></label>}
                 <label>Carteira<select aria-label="Carteira" value={selectedMetric} disabled={effectiveSource==='cadence'} onChange={event=>setMetric(event.target.value)}><option value="VN">Venda Nova</option><option value="AR">Arrecadação</option>{view==='overview'&&<option value="both">Venda Nova + Arrecadação</option>}</select></label>
@@ -1299,7 +1341,7 @@ export default function Dashboard() {
                 {(view==='actions'||view==='overview'&&['overview','units','pas','periods','comparison','simulation'].includes(analysisTab))&&<label>Cooperativa<select aria-label="Cooperativa" value={coop} disabled={central==='all'} onChange={event=>{setCoop(event.target.value);setPa('all');setExpandedCoops([]);setPriorityFocus(null);}}><option value="all">{central==='all'?'Selecione uma central':'Todas as cooperativas'}</option>{cooperatives.map(([id,name])=><option key={id} value={id}>{name.replace('SICOOB ','')}</option>)}</select></label>}
                 <PeriodSelector followCurrentMonth={followCurrentMonth} showCoverage={!(view==='actions'||view==='overview'&&['overview','units','pas','periods','comparison','simulation'].includes(analysisTab))} period={period} month={month} year={dataset?.year??config.year} onPeriodChange={setPeriod} onMonthChange={setMonth}/>
               </>:undefined} description={view==='audit'?scopeLabel:[metricName(selectedMetric),scopeLabel,periodDescription,cutoff?`Corte ${shortDate(cutoff)}`:'Sem corte',...new Set(displayed.map(row=>row.phase)),statusFilter!=='all'?({attention:'Precisam de atenção',track:'Em rota / meta atingida',missing:'Dados ou metas pendentes'} as Record<string,string>)[statusFilter]:'',search?`Busca: ${search}`:''].filter(Boolean).join(' · ')} onReset={resetFilters} active={pa!=='all'||central!=='all'||coop!=='all'||group!=='all'||Boolean(search)||statusFilter!=='all'||uplift>0}>
-                {(view==='actions'||view==='overview')&&<label>Fonte<select value={effectiveSource} onChange={event=>{setSource(event.target.value as 'base'|'cadence');setPa('all');setGroup('all');setSearch('');setStatusFilter('all');if(view==='overview'&&['overview','units','pas'].includes(analysisTab))changeAnalysisTab(event.target.value==='cadence'?'pas':'units');}}><option value="base">Cooperativas</option><option value="cadence">Cadência PA</option></select></label>}
+                {(view==='actions'||view==='overview'&&['periods','comparison','simulation'].includes(analysisTab))&&<label>Base<select value={effectiveSource} onChange={event=>{setSource(event.target.value as 'base'|'cadence');setPa('all');setGroup('all');setSearch('');setStatusFilter('all');}}><option value="base">Cooperativas</option><option value="cadence">Cadência PA</option></select></label>}
                 {view==='audit'&&<label>Central<select aria-label="Central" value={central} onChange={event=>{setCentral(event.target.value);setCoop('all');}}><option value="all">Todas as centrais</option>{centralOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
                 {view!=='actions'&&view!=='overview'&&<label>Cooperativa<select value={coop} onChange={event=>{setCoop(event.target.value);setPa('all');setExpandedCoops([]);if(event.target.value!=='all')setCentral(event.target.value.split(':')[0]);}}><option value="all">Todas as cooperativas</option>{cooperatives.map(([id,name])=><option key={id} value={id}>{name.replace('SICOOB ','')}</option>)}</select></label>}
                 {view!=='audit'&&effectiveSource==='cadence'&&<><label>Grupo do PA<select aria-label="Grupo do PA" value={group} onChange={event=>{setGroup(event.target.value);setPa('all');}}><option value="all">Todos os grupos</option>{groups.map(item=><option key={item} value={item}>{item}</option>)}</select></label><label>PA<select aria-label="PA" value={pa} onChange={event=>{setPa(event.target.value);if(event.target.value!=='all'){const [parentCentral,parentCoop]=event.target.value.split(':');setCentral(parentCentral);setCoop(`${parentCentral}:${parentCoop}`);}}}><option value="all">Todos os PAs</option>{paOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></>}
@@ -1422,7 +1464,7 @@ export default function Dashboard() {
                     </div>
                   </section>
                   {view === 'actions' && resultContextPanels}
-                  {view==='overview'&&<div hidden={analysisTab!=='overview'} id="analysis-panel-overview" role="tabpanel" aria-labelledby="analysis-tab-overview"><OverviewUnits rows={displayed} onShare={openUnitCommunication} onAnalyze={openUnitAnalysis} onAll={()=>changeAnalysisTab('units')}/></div>}
+                  {view==='overview'&&<div hidden={analysisTab!=='overview'} id="analysis-panel-overview" role="region" aria-labelledby="analysis-tab-overview"><OverviewUnits rows={displayed} onShare={openUnitCommunication} onAnalyze={openUnitAnalysis} onAll={()=>changeAnalysisTab('units')}/></div>}
                   {view === "actions" ? (
                     <section className="panel action-panel" aria-label="Lista de ações">
                       <div className="panel-heading">
@@ -1479,7 +1521,7 @@ export default function Dashboard() {
                     </section>
                   ) : (
                     <>
-                      <div id={analysisTab==='pas'?'analysis-panel-pas':'analysis-panel-units'} role={view==='overview'?'tabpanel':undefined} aria-labelledby={view==='overview'?`analysis-tab-${analysisTab==='pas'?'pas':'units'}`:undefined} hidden={view==='overview'&&!['units','pas'].includes(analysisTab)}><section className="panel table-panel overview-units" aria-label="Lista de unidades" tabIndex={-1}>
+                      <div id={analysisTab==='pas'?'analysis-panel-pas':'analysis-panel-units'} role={view==='overview'?'region':undefined} aria-labelledby={view==='overview'?`analysis-tab-${analysisTab==='pas'?'pas':'units'}`:undefined} hidden={view==='overview'&&!['units','pas'].includes(analysisTab)}><section className="panel table-panel overview-units" aria-label="Lista de unidades" tabIndex={-1}>
                         <div className="panel-heading table-heading overview-units-heading">
                           <div>
                             <h2>
@@ -1624,9 +1666,9 @@ export default function Dashboard() {
                       </section>
                       </div>
                       {view==='overview'&&dataset&&<>
-                        {visitedTabs.includes('periods')&&<div id="analysis-panel-periods" role="tabpanel" aria-labelledby="analysis-tab-periods" hidden={analysisTab!=='periods'}><PeriodPerformance dataset={dataset} ownerId={user?.id??null} standalone filters={scenarioFilters} unitIds={displayed.map(row=>entityFromAnalysis(row).id)} shareRequest={periodShareRequest}/></div>}
-                        {visitedTabs.includes('comparison')&&<div id="analysis-panel-comparison" role="tabpanel" aria-labelledby="analysis-tab-comparison" hidden={analysisTab!=='comparison'}><YearComparison key={`${user?.id??'session'}:${dataset.year}`} standalone dataset={dataset} filters={scenarioFilters} owner={user?.id??null} years={[...workspaces.map(item=>item.year),...sessionYears.current.keys()]} sessionDatasets={sessionYears.current} onShare={shareComparison}/></div>}
-                        {visitedTabs.includes('simulation')&&<div id="analysis-panel-simulation" role="tabpanel" aria-labelledby="analysis-tab-simulation" hidden={analysisTab!=='simulation'}><AnalysisSimulation baseline={baselineSummary} simulated={summary} uplift={simulationUplift} onChange={setUplift} period={periodDescription} days={effort.remainingDays} daily={effort.daily} monthly={effort.monthly}/></div>}
+                        {visitedTabs.includes('periods')&&<div id="analysis-panel-periods" role="region" aria-labelledby="analysis-tab-periods" hidden={analysisTab!=='periods'}><PeriodPerformance dataset={dataset} ownerId={user?.id??null} standalone filters={scenarioFilters} unitIds={displayed.map(row=>entityFromAnalysis(row).id)} shareRequest={periodShareRequest}/></div>}
+                        {visitedTabs.includes('comparison')&&<div id="analysis-panel-comparison" role="region" aria-labelledby="analysis-tab-comparison" hidden={analysisTab!=='comparison'}><YearComparison key={`${user?.id??'session'}:${dataset.year}`} standalone dataset={dataset} filters={scenarioFilters} owner={user?.id??null} years={[...workspaces.map(item=>item.year),...sessionYears.current.keys()]} sessionDatasets={sessionYears.current} onShare={shareComparison}/></div>}
+                        {visitedTabs.includes('simulation')&&<div id="analysis-panel-simulation" role="region" aria-labelledby="analysis-tab-simulation" hidden={analysisTab!=='simulation'}><AnalysisSimulation baseline={baselineSummary} simulated={summary} uplift={simulationUplift} onChange={setUplift} period={periodDescription} days={effort.remainingDays} daily={effort.daily} monthly={effort.monthly}/></div>}
                       </>}
                     </>
                   )}
@@ -1638,7 +1680,7 @@ export default function Dashboard() {
                   Projeções estimadas a partir do corte de cada fonte. Dias
                   úteis conforme o calendário cadastrado. Valores faltantes não
                   são zero.{" "}
-                  <button onClick={() => setView("audit")}>
+                  <button onClick={() => navigate("audit")}>
                     Ver critérios e conferência
                   </button>
                 </span>

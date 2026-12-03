@@ -1,6 +1,6 @@
 'use client';
 import {useId} from 'react';
-import { ArrowRight, Building2, CalendarRange, GitCompareArrows, Gauge, LayoutDashboard } from 'lucide-react';
+import { ArrowRight, Building2, CalendarRange, GitCompareArrows, Gauge, LayoutDashboard, MapPin } from 'lucide-react';
 import { money, percent } from '@/lib/analytics.mjs';
 import {goalVariance} from '@/lib/goal-variance.mjs';
 import type { CurrentViewRow } from '@/lib/current-view.mjs';
@@ -14,17 +14,11 @@ export function UnitLayoutSwitch({value,onChange}:{value:UnitLayout;onChange:(la
 export const ANALYSIS_TABS = [
   {id:'overview',label:'Central',icon:LayoutDashboard},
   {id:'units',label:'Cooperativas',icon:Building2},
-  {id:'pas',label:'PAs',icon:Building2},
+  {id:'pas',label:'PAs',icon:MapPin},
   {id:'periods',label:'Período',icon:CalendarRange},
   {id:'comparison',label:'Comparar anos',icon:GitCompareArrows},
   {id:'simulation',label:'Simulação',icon:Gauge},
 ] as const;
-export function AnalysisTabs({active,onChange}:{active:AnalysisTab;onChange:(tab:AnalysisTab)=>void}) {
-  return <nav className="analysis-tabs" role="tablist" aria-label="Análises comerciais">{ANALYSIS_TABS.map((tab,index)=><button key={tab.id} id={`analysis-tab-${tab.id}`} type="button" role="tab" aria-selected={active===tab.id} aria-controls={`analysis-panel-${tab.id}`} tabIndex={active===tab.id?0:-1} onClick={()=>onChange(tab.id)} onKeyDown={event=>{
-    const next=event.key==='Home'?0:event.key==='End'?ANALYSIS_TABS.length-1:event.key==='ArrowRight'?(index+1)%ANALYSIS_TABS.length:event.key==='ArrowLeft'?(index+ANALYSIS_TABS.length-1)%ANALYSIS_TABS.length:-1;
-    if(next>=0){event.preventDefault();onChange(ANALYSIS_TABS[next].id);document.getElementById(`analysis-tab-${ANALYSIS_TABS[next].id}`)?.focus();}
-  }}><tab.icon size={17} aria-hidden="true"/>{tab.label}</button>)}</nav>;
-}
 export function AnalysisBreadcrumb({items}:{items:{label:string;onClick?:()=>void}[]}) {
   return <nav className="analysis-breadcrumb" aria-label="Trilha da análise"><ol>{items.map((item,index)=><li key={`${index}:${item.label}`}>{item.onClick?<button type="button" aria-current={index===items.length-1?'location':undefined} onClick={item.onClick}>{item.label}</button>:<span aria-current="location">{item.label}</span>}</li>)}</ol></nav>;
 }
